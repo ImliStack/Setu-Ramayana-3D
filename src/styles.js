@@ -9,7 +9,7 @@ import { normalMap, rng } from '../lib/paperkit-2d.js';
 
 export const STYLES = {
   paper: { name: 'Paper', note: 'Sanjhi papercut', exposure: 1, thick: 1, bevel: 0, cloth: '#7a3226', bg: '#3a1c16', swatch: ['#f3e6c8', '#c8402a'] },
-  wool: { name: 'Wool', note: 'needle felt and knit', exposure: 0.95, thick: 4.5, bevel: 0.45, shells: 2, cloth: '#4a2244', bg: '#2e1430', swatch: ['#e9a6b8', '#6a3a6a'] },
+  wool: { name: 'Wool', note: 'needle felt and knit', exposure: 0.95, thick: 4.5, bevel: 0.45, shells: 2, fins: 0.16, cloth: '#4a2244', bg: '#2e1430', swatch: ['#e9a6b8', '#6a3a6a'] },
   clay: { name: 'Clay', note: 'claymation', exposure: 0.62, thick: 5, bevel: 0.48, cloth: '#2f4a5a', bg: '#1e2f3a', swatch: ['#f0b46a', '#3f7ab0'] },
   wood: { name: 'Wood', note: 'Channapatna lacquer toys', exposure: 0.66, thick: 4, bevel: 0.38, cloth: '#4a2a16', bg: '#2a170c', swatch: ['#e8b43a', '#b8302a'] },
 };
@@ -55,6 +55,18 @@ function fuzzAlpha(n = 256, seed = 21) {   // white fibres on black: the alpha t
   for (let i = 0; i < 2600; i++) { const x = r() * n, y = r() * n, a = r() * 6.28, L = 2 + r() * 7; g.strokeStyle = `rgba(255,255,255,${0.5 + r() * 0.5})`; g.lineWidth = 0.8 + r() * 1.2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); }
   return c;
 }
+function finTexture(w = 256, h = 64, seed = 31) {   // fibre strands standing out of the edge: rooted at the bottom, wispy at the top
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), r = rng(seed);
+  g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+  const gr = g.createLinearGradient(0, h, 0, h * 0.75); gr.addColorStop(0, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, h * 0.7, w, h * 0.3);
+  g.lineCap = 'round';
+  for (let i = 0; i < 520; i++) {
+    const x = r() * w, L = h * (0.3 + r() * 0.7), lean = (r() - 0.5) * 22, curl = (r() - 0.5) * 18;
+    g.strokeStyle = `rgba(255,255,255,${0.6 + r() * 0.4})`; g.lineWidth = 0.7 + r() * 1.1;
+    g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x + curl, h - L * 0.6, x + lean, h - L); g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 8; return t;
+}
 let T = null;
 function textures() {
   if (T) return T;
@@ -64,6 +76,7 @@ function textures() {
     thumbPage: tex(normalMap(thumbprints(), 2.0), { rep: 14 }),
     grainPage: tex(normalMap(grain(), 1.0), { rep: 18 }),
     fuzz: tex(fuzzAlpha(), { rep: 2.2 }),
+    fin: finTexture(),
     knit: tex(knit(), { srgb: true, rep: 0.55 }),
     knitN: tex(normalMap(knit(), 3.5), { rep: 0.55 }),
     thumbN: tex(normalMap(thumbprints(), 2.5), { rep: 0.5 }),
@@ -93,6 +106,10 @@ function variant(m, style, role) {
   } else if (style === 'wood') {
     v.wood = new THREE.MeshPhysicalMaterial({ ...base, roughness: 0.38, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.14, normalMap: page ? t.grainPage : t.grainN, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 0.22 });
   }
+  if (style === 'woolFin') {
+    v[style] = new THREE.MeshLambertMaterial({ color: base.color.clone().multiplyScalar(1.12), alphaMap: t.fin, alphaTest: 0.42, side: THREE.DoubleSide });
+    v[style].userData.styleOf = m; return v[style];
+  }
   if (style.startsWith('woolShell')) {
     const k = style === 'woolShell1' ? 0.45 : 0.72;
     v[style] = new THREE.MeshLambertMaterial({ color: base.color.clone().multiplyScalar(1.08), map: base.map, alphaMap: t.fuzz, alphaTest: k, side: THREE.DoubleSide });
@@ -103,6 +120,11 @@ function variant(m, style, role) {
 }
 
 // The glowing materials (windows, the Pushpaka) are driven every frame by the moods: hand them the variant too.
+export function feltMaterial(color) {
+  const t = textures();
+  return new THREE.MeshPhysicalMaterial({ color, roughness: 1, metalness: 0, sheen: 1, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffe0ea').multiplyScalar(0.6), normalMap: t.fibreN, normalScale: new THREE.Vector2(1.2, 1.2) });
+}
+export function feltFinMaterial(color) { return new THREE.MeshLambertMaterial({ color, alphaMap: textures().fin, alphaTest: 0.42, side: THREE.DoubleSide }); }
 export function glowTargets(m) { const v = cache.get(m); return v ? [m, ...Object.values(v)] : [m]; }
 
 // ---- shape: each craft rounds the cut card into its own body ----------------------------------------------------
@@ -127,6 +149,30 @@ function roundedGeometry(orig, card, S, three) {
   geo.userData.styleOf = orig;
   c[key] = geo; return geo;
 }
+function finGeometry(orig, card, len) {
+  let c = geoCache.get(orig); if (!c) { c = {}; geoCache.set(orig, c); }
+  if (c.fin) return c.fin;
+  let pts = card.outline; if (!pts || pts.length < 3) return null;
+  if (pts.length > 160) { const st = Math.ceil(pts.length / 160); pts = pts.filter((_, i) => i % st === 0); }
+  let area = 0; for (let i = 0; i < pts.length; i++) { const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length]; area += ax * by - bx * ay; }
+  const sgn = area > 0 ? 1 : -1, n = pts.length, pos = [], uv = [], idx = [];
+  const T = card.thickness * 4.5, zs = [-T * 0.3, 0, T * 0.3];
+  let per = 0;
+  const nrm = pts.map((p, i) => { const a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n]; let dx = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dx, dy) || 1; return [sgn * dy / l, -sgn * dx / l]; });
+  const us = pts.map((p, i) => { if (i) per += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]); return per; });
+  for (const z of zs) {
+    const base = pos.length / 3;
+    for (let i = 0; i <= n; i++) {
+      const k = i % n, [x, y] = pts[k], [nx, ny] = nrm[k], u = (i === n ? per + Math.hypot(pts[0][0] - pts[n - 1][0], pts[0][1] - pts[n - 1][1]) : us[k]) * 1.6;
+      const foot = y < 0.05 && ny < -0.5;   // no fuzz hanging under the base
+      const L = foot ? 0.001 : len * (0.8 + 0.4 * Math.sin(k * 1.7 + z * 30));
+      pos.push(x - nx * 0.04, y - ny * 0.04, z, x + nx * L, y + ny * L, z); uv.push(u, 0, u, 1);
+      if (i < n) { const a = base + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  c.fin = g; return g;
+}
 function shellGeometry(geo, k) {   // the body pushed out along its normals: one wool shell
   const key = 'shell' + k; if (geo.userData[key]) return geo.userData[key];
   const s = geo.clone(), p = s.attributes.position, n = s.attributes.normal;
@@ -148,6 +194,13 @@ export function applyStyle(roots, style, { role = () => 'piece' } = {}) {
       const og = o.geometry.userData.styleOf || o.geometry;
       o.geometry = S.bevel ? roundedGeometry(og, o.userData.card, S, Array.isArray(orig) && orig.length > 2) : og;
       o.scale.z = o.userData.baseZ;
+      if (S.fins) {   // fuzzy silhouette: fibres standing out of the outline (shells cover the faces, fins the edges)
+        const fg = finGeometry(og, o.userData.card, S.fins);
+        if (fg) {
+          const edgeMat = Array.isArray(orig) ? (orig[1] || orig[0]) : orig, fm = variant(edgeMat, 'woolFin', rl);
+          if (!fm.userData.colored && o.userData.card.color) { fm.color.set(o.userData.card.color).lerp(new THREE.Color('#fff4ee'), 0.18); fm.userData.colored = true; }   // the fuzz is the felt's own colour, a touch paler at the tips
+          const fin = new THREE.Mesh(fg, fm); fin.userData.shell = true; fin.userData.noStyle = true; fin.castShadow = false; fin.receiveShadow = true; fin.renderOrder = 1; o.add(fin); }
+      }
       if (S.shells) for (let k = 1; k <= S.shells; k++) {
         const sh = new THREE.Mesh(shellGeometry(o.geometry, 0.035 * k), Array.isArray(orig) ? orig.map((m) => variant(m, 'woolShell' + k, rl)) : variant(orig, 'woolShell' + k, rl));
         sh.userData.shell = true; sh.userData.noStyle = true; sh.castShadow = false; sh.receiveShadow = true; o.add(sh);

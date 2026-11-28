@@ -8,7 +8,7 @@ import { windSway } from '../lib/paper-motion.js';
 import { MAP, RIVERS, STATIONS, HOMECOMING, biome, isWater, riverAt, inSea, epicRoute, sketchPrint, BIOME_NAMES } from './world.js';
 import { KINDS, LANDMARKS, figure, bird, setPaper } from './pieces.js';
 import { Song, noteFor } from './audio.js';
-import { STYLES, applyStyle, glowTargets, environmentFor } from './styles.js';
+import { STYLES, applyStyle, glowTargets, environmentFor, feltMaterial } from './styles.js';
 
 const $ = (id) => document.getElementById(id);
 const $$ = (sel) => document.querySelectorAll(sel);
@@ -286,6 +286,7 @@ function placeWorld() {
   for (let i = 0; i < 7; i++) { const b = protos.bird[0].clone(); b.visible = false; world.add(b); birds.push({ node: b, a: i * 0.35, r: 9 + i * 0.8, h: 8 + (i % 3) * 0.7, ph: i * 0.9 }); }
   trail = new THREE.Mesh(new THREE.BufferGeometry(), trailMat); trail.receiveShadow = true; scene.add(trail);
   applyStyle([world], state.style, { role: (o) => o.userData.role || 'piece' });
+  woolDecor();
 }
 
 // ---- moods: dawn to the night of the lamps ------------------------------------------------------------------------
@@ -612,6 +613,12 @@ function tick() {
   // the station rings pulse while you choose or draw
   const showRings = ['intro', 'draw', 'ready'].includes(ph);
   for (const s of rings) { s.visible = showRings; if (showRings) { const st = s.userData.st, on = PATH && st.onPath; s.scale.setScalar((on ? 8.5 : 7) * (1 + Math.sin(t * 2.4 + st.x) * 0.06)); s.material.opacity = on ? 1 : 0.7; } }
+  // fairy lights twinkle (stronger as night falls); felt stars bob and turn
+  if (state.style === 'wool') {
+    const night = THREE.MathUtils.smoothstep(moodK, 0.55, 1.0), base = 0.35 + 0.65 * night;
+    bulbMats.forEach((m, k) => { m.opacity = base * (0.7 + 0.3 * Math.sin(t * 2.3 + k * 2.1)); });
+    if (stars) for (const m of stars.children) { const f = m.userData.float; if (f) { m.position.y = f.y + Math.sin(t * 0.6 + f.ph) * 0.5; m.rotation.y += f.spin * dt; } }
+  }
   updateHover();
   updateCamera(dt, t);
   post.render(t);
@@ -640,6 +647,50 @@ function pushable(el) {
 const label = (el, html) => { (el.querySelector('.p-front') || el).innerHTML = html; };
 $$('.btn, .choice, .craft, .icon-btn').forEach(pushable);
 
+// ---- the wool world's own decorations: felt stars over the cloth, fairy lights on the houses ------------------------
+let stars = null; const bulbMats = [];
+function feltStars() {
+  const g = new THREE.Group(); g.visible = false; scene.add(g);
+  const r = rng(404), cols = ['#f3b8c8', '#f7d6dc', '#e9a6b8', '#fff0e6', '#f0c27a'];
+  const mats = cols.map((c) => feltMaterial(c));
+  const geos = [0, 1, 2].map((k) => {
+    const R = 1.3 + k * 0.35, rr = R * 0.48, sh = new THREE.Shape();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? rr : R; i ? sh.lineTo(Math.cos(a) * q, Math.sin(a) * q) : sh.moveTo(Math.cos(a) * q, Math.sin(a) * q); }
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.28, bevelSize: 0.26, bevelOffset: -0.18, bevelSegments: 4, curveSegments: 1 }); geo.center(); return geo;
+  });
+  for (let i = 0; i < 90; i++) {
+    let x, z; do { x = (r() - 0.5) * MW * 1.9; z = (r() - 0.5) * MD * 1.9; } while (Math.abs(x) < MW / 2 + 4 && z > MAP.z0 - 4 && z < MAP.z1 + 4);
+    const m = new THREE.Mesh(geos[i % 3], mats[Math.floor(r() * mats.length)]); m.castShadow = true; m.receiveShadow = true; m.userData.noStyle = true;
+    const floating = r() < 0.55;
+    m.position.set(x, floating ? 3 + r() * 14 : 0.3, z);
+    if (floating) m.rotation.set(-0.5 + (r() - 0.5) * 0.6, r() * 6.28, (r() - 0.5) * 0.6); else m.rotation.set(-Math.PI / 2, 0, r() * 6.28);
+    m.userData.float = floating ? { y: m.position.y, ph: r() * 6.28, spin: (r() - 0.5) * 0.3 } : null;
+    g.add(m);
+  }
+  return g;
+}
+// a string of bulbs on a sagging wire across a front, in the piece's own frame: [x0, x1, y, z, sag, bulbs]
+const FAIRY = { house: [-1.55, 1.55, 2.2, 1.55, 0.35, 9], hut: [-1.35, 1.35, 1.5, 1.35, 0.3, 8], palace: [-4.4, 4.4, 3.45, 0.4, 0.55, 17], boat: [-1.0, 0.05, 1.7, 0.1, 0.25, 6] };
+function fairyLights(kind) {
+  const [x0, x1, y, z, sag, n] = FAIRY[kind], g = new THREE.Group(), pts = [];
+  for (let i = 0; i <= 24; i++) { const u = i / 24; pts.push(new THREE.Vector3(x0 + (x1 - x0) * u, y - sag * 4 * u * (1 - u), z)); }
+  const wire = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#3a2a20' })); wire.userData.noStyle = true; g.add(wire);
+  for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, b = new THREE.Sprite(bulbMats[i % bulbMats.length]); b.position.set(x0 + (x1 - x0) * u, y - sag * 4 * u * (1 - u) - 0.08, z + 0.02); b.scale.setScalar(0.55); g.add(b); }
+  g.userData.fairy = true; return g;
+}
+function woolDecor() {
+  const on = state.style === 'wool';
+  if (!bulbMats.length) for (let k = 0; k < 3; k++) bulbMats.push(new THREE.SpriteMaterial({ map: flameMat.map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(2.4, 1.7, 1.0) }));
+  if (on && !stars) stars = feltStars();
+  if (stars) stars.visible = on;
+  for (const p of pops) {
+    if (!FAIRY[p.kind]) continue;
+    const node = p.h.pivot.children[0];
+    if (on && !p.fairy) { p.fairy = fairyLights(p.kind); node.add(p.fairy); }
+    if (!on && p.fairy) { node.remove(p.fairy); p.fairy = null; }
+  }
+}
+
 // ---- crafts: paper, wool, clay, wood ----------------------------------------------------------------------------
 const styleRoots = () => [scene, ...Object.values(protos).flat()];
 async function setStyle(name, { save = true } = {}) {
@@ -654,6 +705,7 @@ async function setStyle(name, { save = true } = {}) {
   $('intro').querySelector('.eyebrow').textContent = `A pop-up Ramayana · ${STYLES[name].note}`;
   document.title = `Setu · the Ramayana in ${STYLES[name].name.toLowerCase()}`;
   if (save) try { localStorage.setItem('setu-style', name); } catch {}
+  if (flameMat) woolDecor();
 }
 $$('.craft').forEach((b) => (b.onclick = () => setStyle(b.dataset.style)));
 $('btn-style').onclick = () => { const k = Object.keys(STYLES); setStyle(k[(k.indexOf(state.style) + 1) % k.length]); };
