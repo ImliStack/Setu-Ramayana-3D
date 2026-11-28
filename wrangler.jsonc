@@ -1,0 +1,7 @@
+// Cloudflare Workers deploy: static assets only (no build step). `npx wrangler deploy` (Node 22) uploads this folder;
+// .assetsignore keeps the docs, README and git out of the upload.
+{
+  "name": "setu-ramayana-3d",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./" }
+}

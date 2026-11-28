@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./style.css">
-<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }</script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }</script>
 </head>
 <body data-phase="loading">
 <div id="stage"></div>
@@ -36,17 +36,25 @@
 <section id="intro" class="sheet panel" aria-labelledby="intro-title">
   <p class="eyebrow">A pop-up paper Ramayana</p>
   <h1 id="intro-title">Walk the Ramayana, <span>in paper.</span></h1>
-  <p class="lede">Nine places, seven Kandas, from Mithila to Lanka and home for Deepavali. The world folds up around Rama, Sita and Lakshmana as they walk.</p>
+  <p class="lede">Ten places, seven Kandas, from Mithila to Lanka and home for Deepavali. The world folds up around Rama, Sita and Lakshmana as they walk.</p>
   <div class="choices">
     <button id="c-watch" class="choice primary">
       <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
-      <span class="txt"><b>Watch the story</b><small>The classic route through all nine places. About three minutes.</small></span>
+      <span class="txt"><b>Watch the story</b><small>The whole story, through all ten places. About six minutes.</small></span>
     </button>
     <button id="c-draw" class="choice">
       <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20c3-1 4-4 7-5s5 1 8-3" fill="none" stroke-width="2.2" stroke-linecap="round"/><circle cx="19" cy="12" r="2.2"/></svg></span>
       <span class="txt"><b>Draw your own path</b><small>Trace a line on the map. It plays music as you draw, and the story walks your road.</small></span>
     </button>
   </div>
+  <div class="crafts" role="radiogroup" aria-label="Choose a craft">
+    <span class="crafts-label">Made of</span>
+    <button class="craft" data-style="paper" role="radio"><i style="--a:#f3e6c8;--b:#c8402a"></i>Paper</button>
+    <button class="craft" data-style="wool" role="radio"><i style="--a:#e9a6b8;--b:#6a3a6a"></i>Wool</button>
+    <button class="craft" data-style="clay" role="radio"><i style="--a:#f0b46a;--b:#3f7ab0"></i>Clay</button>
+    <button class="craft" data-style="wood" role="radio"><i style="--a:#e8b43a;--b:#b8302a"></i>Wood</button>
+  </div>
+  <div class="prep" aria-hidden="true"><i id="intro-progress"></i><span>cutting the paper…</span></div>
   <ol class="steps"><li><i>1</i>Choose</li><li><i>2</i>Watch or draw</li><li><i>3</i>The world unfolds</li></ol>
 </section>
 
@@ -69,9 +77,13 @@
 <!-- 3. journey: chapters on top, controls at the bottom -->
 <nav id="chapters" aria-label="chapters of the journey"><div class="track"><div class="fill"></div></div><ol></ol></nav>
 <nav id="playbar" class="sheet" aria-label="journey controls">
+  <button id="btn-prev" class="btn" aria-label="Previous scene" title="Previous scene (←)"></button>
   <button id="btn-pause" class="btn">❚❚ Pause</button>
+  <button id="btn-next" class="btn" aria-label="Next scene" title="Next scene (→)"></button>
   <button id="btn-view" class="btn">Map view</button>
   <button id="btn-speed" class="btn">Speed 1×</button>
+  <button id="btn-names" class="btn" aria-pressed="true" title="Show names on hover (N)"></button>
+  <button id="btn-style" class="btn">Made of paper</button>
 </nav>
 
 <aside id="caption" aria-live="polite">
@@ -90,6 +102,7 @@
 </section>
 
 <div id="hint" aria-live="polite"></div>
+<div id="tag" role="tooltip"></div>
 <div id="loading" class="sheet"><p>Cutting the paper</p><div class="bar"><i></i></div><small>0 / 0</small></div>
 
 <script type="module" src="./src/main.js"></script>

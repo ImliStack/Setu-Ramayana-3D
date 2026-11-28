@@ -26,6 +26,13 @@ export class Song {
   pluck(midi, { vel = 0.16, pan = 0 } = {}) { if (!this.ctx || this.muted) return; scheduleHarpPluck(this.ctx, this.bus, midi, this.ctx.currentTime + 0.01, { vel, pan, dur: 1.8 }); }
   bell(midi, vel = 0.12) { if (!this.ctx || this.muted) return; scheduleWarmBell(this.ctx, this.bus, midi, this.ctx.currentTime + 0.02, { vel, dur: 3 }); }
   flap(o) { this.sfx.flap(o); }
+  tick() {   // one short paper tick for every press, its pitch varied a little
+    if (!this.ctx || this.muted) return; const ctx = this.ctx, t = ctx.currentTime, n = Math.floor(ctx.sampleRate * 0.05);
+    const b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (n * 0.12));
+    const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = 0.8 + Math.random() * 0.5;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 0.8;
+    const g = ctx.createGain(); g.gain.value = 0.22; s.connect(f); f.connect(g); g.connect(this.master); s.start(t);
+  }
   startDrone() {
     if (!this.ctx || this.drone) return;
     const ctx = this.ctx, out = ctx.createGain(); out.gain.value = 0; out.connect(this.bus);

@@ -20,7 +20,7 @@ const poly = (g, pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.line
 const rect = (g, x, y, w, h) => { g.beginPath(); g.rect(x, y, w, h); g.fill(); };
 const circ = (g, x, y, r) => ell(g, x, y, r, r);
 function card(pts, paint, o = {}) {
-  return makeCard(pts, { paper: PAPER, seed: o.seed ?? 1, paint, thickness: o.t ?? 0.06, edgeWidth: o.edge ?? 0.05, back: o.back ?? 'mirror', pxPerUnit: o.ppu ?? 56, contact: o.contact ?? { amount: 0.12, height: 0.4 }, folds: o.folds ?? ['bottom'], glow: o.glow ?? 0.4, glowColor: o.glowColor ?? '#ffc45a', effects: o.effects ?? 1 });
+  return makeCard(pts, { paper: PAPER, seed: o.seed ?? 1, paint, thickness: o.t ?? 0.06, edgeWidth: o.edge ?? 0.05, back: o.back ?? 'mirror', pxPerUnit: o.ppu ?? 44, contact: o.contact ?? { amount: 0.12, height: 0.4 }, folds: o.folds ?? ['bottom'], glow: o.glow ?? 0.4, glowColor: o.glowColor ?? '#ffc45a', effects: o.effects ?? 1 });
 }
 const cross = (a, b) => { const g = new THREE.Group(); b.rotation.y = Math.PI / 2; g.add(a, b); return g; };
 const wrap = (...m) => { const g = new THREE.Group(); g.add(...m); return g; };
@@ -315,6 +315,17 @@ LANDMARKS.bow = function (seed = 1) {
   const pts = fromDrawing(draw, { w: 5.2, h: 3.0, name: 'bow' });
   return wrap(card(pts, (P) => { P.fill(C.maroon); P.parts((g) => { g.fillStyle = C.gold; rect(g, -2.1, 0.08, 4.2, 0.34); g.strokeStyle = '#7a4a22'; g.lineWidth = 0.24; g.lineCap = 'round'; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(sd * 0.25, 1.75); g.quadraticCurveTo(sd * 1.4, 2.6, sd * 2.1, 1.9); g.stroke(); } }); P.parts((g) => { borderTri(g, -2.1, 2.1, 0.42, 0.16, C.vermilion); g.fillStyle = C.saffron; for (let x = -1.8; x <= 1.8; x += 0.3) circ(g, x, 0.22, 0.1); g.fillStyle = C.turmeric; for (const sd of [-1, 1]) circ(g, sd * 2.1, 1.9, 0.14); }, { depth: 0.6 }); }, { seed, ppu: 60 }));
 };
+// Jatayu: the old vulture king, wings spread
+LANDMARKS.jatayu = function (seed = 1) {
+  const draw = (g) => { ell(g, 0, 1.4, 0.7, 0.5); circ(g, 0.65, 2.0, 0.32); poly(g, [[0.9, 2.0], [1.35, 1.85], [0.9, 1.85]]); for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(0, 1.6); g.quadraticCurveTo(sd * 1.6, 2.9, sd * 3.0, 2.4); g.lineTo(sd * 2.4, 1.9); g.lineTo(sd * 2.6, 1.5); g.lineTo(sd * 1.9, 1.3); g.lineTo(sd * 1.9, 1.0); g.quadraticCurveTo(sd * 0.9, 1.0, 0, 1.2); g.fill(); } rect(g, -0.25, 0, 0.12, 1.1); rect(g, 0.12, 0, 0.12, 1.1); poly(g, [[-0.6, 1.1], [-1.2, 0.7], [-0.5, 0.95]]); };
+  const pts = fromDrawing(draw, { w: 6.6, h: 3.3, name: 'jatayu' });
+  return wrap(card(pts, (P) => {
+    P.fill('#6a4a32');
+    P.parts((g) => { for (const sd of [-1, 1]) for (let k = 0; k < 5; k++) { g.fillStyle = k % 2 ? '#8a6040' : '#4a3020'; ell(g, sd * (1.0 + k * 0.42), 1.55 + k * 0.12, 0.28, 0.6, sd * 0.5); } g.fillStyle = '#f2e6cc'; circ(g, 0.65, 2.0, 0.28); ell(g, 0.1, 1.5, 0.35, 0.28); });
+    P.parts((g) => { g.fillStyle = C.turmeric; poly(g, [[0.9, 2.0], [1.3, 1.88], [0.9, 1.86]]); g.fillStyle = C.ink; circ(g, 0.72, 2.06, 0.05); g.fillStyle = C.gold; poly(g, [[0.5, 2.25], [0.65, 2.5], [0.8, 2.25]]); dots(g, -0.6, 0.7, 1.15, 0.05, C.vermilion); }, { depth: 0.6 });
+  }, { seed, ppu: 50 }));
+};
+
 // Lanka: a ten-headed effigy, as Dussehra builds it (it rises, then falls)
 LANDMARKS.ravana = function (seed = 1) {
   const draw = (g) => { poly(g, [[-1.3, 0], [1.3, 0], [1.0, 3.6], [-1.0, 3.6]]); rect(g, -1.9, 2.4, 3.8, 0.7); for (let i = -4; i <= 5; i++) circ(g, (i - 0.5) * 0.62, 4.25, 0.36); rect(g, -3.1, 3.9, 6.2, 0.6); poly(g, [[-0.3, 4.6], [0, 5.4], [0.3, 4.6]]); };
