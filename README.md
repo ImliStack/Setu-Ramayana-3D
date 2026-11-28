@@ -8,7 +8,7 @@
 
 Draw a path across an inked map of the epic. Your line sings a Bhupali melody as you draw it,
 then Rama, Sita and Lakshmana walk it, and a handmade world unfolds around them: from Mithila
-to Lanka across ten places and seven Kandas, morning to the night of Deepavali. Pick the craft
+to Lanka across ten places and seven Kandas, morning to the night of Deepavali. Or open it as a **Kavad**, Rajasthan's painted story-shrine, door by door. Pick the craft
 it is made of: Sanjhi paper, needle-felted wool, claymation clay or Channapatna lacquered wood.
 No install, no build step.
 
@@ -20,7 +20,7 @@ No install, no build step.
 
 **[▶ Open the live app](https://setu-ramayana-3d.imlistack.workers.dev)**
 
-[The idea](#-the-idea) · [Features](#-features) · [The story](#-the-story) · [Crafts](#-four-crafts) · [Quick start](#-quick-start) · [How it works](#-how-it-works) · [Roadmap](#-roadmap)
+[The idea](#-the-idea) · [Features](#-features) · [Kavad mode](#-kavad-mode) · [The story](#-the-story) · [Crafts](#-four-crafts) · [Quick start](#-quick-start) · [How it works](#-how-it-works) · [Roadmap](#-roadmap)
 
 <br />
 
@@ -42,6 +42,7 @@ Setu (सेतु, "bridge") combines five things found nowhere together:
 | **A train that paints the map** (the reference film that started this) | The world is a blank pencil map until the travellers pass; colour drops in behind them |
 | **A music toy** ([Chrome Music Lab Song Maker](https://musiclab.chromeexperiments.com/Song-Maker/)) | Your drawn line is a melody on the Bhupali scale, sung back as the story walks it |
 | **A Patua scroll singer** ([Pattachitra](https://en.wikipedia.org/wiki/Pattachitra)) | The story is told place by place, scene by scene, as the scroll unrolls |
+| **The Kavad** ([Rajasthan's storytelling shrine](https://artsandculture.google.com/story/uwVh5jCFtXslLg)) | Hinged painted doors that open one pair per chapter, onto the story, with Rama, Sita and Lakshmana in the innermost shrine |
 | **Indian crafts** ([Sanjhi](https://www.memeraki.com/blogs/posts/sanjhi-the-paper-cutting-tradition-of-braj), Madhubani, [Channapatna](https://en.wikipedia.org/wiki/Channapatna_toys)) | The prints, borders, palette and the four materials |
 
 ## ✦ At a glance
@@ -105,6 +106,29 @@ Setu (सेतु, "bridge") combines five things found nowhere together:
 **Sound**
 - A harp on the Bhupali scale (Sa Re Ga Pa Dha) plays as you draw and sings your line back on the journey, over a soft tanpura-like drone.
 - A warm bell at each place, soft paper flaps as things rise (spaced so they never chatter), and one paper tick for every button press.
+
+## ✦ Kavad mode
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/screenshots/kavad-closed.jpg" alt="The closed Kavad with its peacock crest and the first doors painted with Mithila's emblem" /></td>
+    <td width="33%"><img src="docs/screenshots/kavad-open.jpg" alt="The first doors open: a live window into Mithila on the left, the painted page on the right" /></td>
+    <td width="33%"><img src="docs/screenshots/kavad-shrine.jpg" alt="The innermost shrine with Lakshmana, Rama, Sita and Hanuman and seven lit diyas" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Closed</b>: each pair of doors is painted with its place</sub></td>
+    <td align="center"><sub><b>Opened</b>: a living window and a painted page</sub></td>
+    <td align="center"><sub><b>The shrine</b>: the last doors fold back, the lamps are lit</sub></td>
+  </tr>
+</table>
+
+A [Kavad](https://www.rajasthanroyals.com/foundation/sahapedia/articles/the-evolving-storyline-of-rajasthans-kaavad) is a painted wooden shrine made by the Suthar carpenters of Bassi and carried from village to village by the Kavadiya Bhats, who open its hinged panels one by one as they tell the story; its innermost panel shows Rama, Sita and Lakshmana. Setu builds one in 3D:
+
+- **One pair of doors per place**, stacked in front of the box, each painted with the place's emblem, Kanda and name, in English on the left door and Devanagari on the right.
+- **Opened, the left door is a live window** into the pop-up world at that place (rendered from the south into the door each frame while the place unfolds, so you watch it rise; Hanuman's leap and the Sanjeevani flight happen inside it), and **the right door is the painted page** that tells the scenes one by one, with a counter.
+- **Doors swing on brass hinges with a small overshoot**, and fold back against the sides as the next chapter opens, the way Kavad panels fan out.
+- **The innermost shrine** holds Rama, Sita, Lakshmana and Hanuman under a painted halo; at the end every door is open and seven diyas light around them.
+- Back, Next, Pause and speed work as on the walk; **Step inside** flies the camera from the Kavad into the world at the current place.
 
 ## ✦ The story
 
@@ -175,6 +199,7 @@ src/main.js         renderer and lens, the map, patches and rivers, the world al
                     camera, drawing, story beats and their animations, Pushpaka, lanterns, hover, crafts
 src/world.js        the map: rivers, coast, Lanka, the ten places and their scenes, land types, the pencil print
 src/pieces.js       every piece: trees, animals, houses, temples, figures, ships, Pushpaka, Jatayu, Ravana
+src/kavad.js        Kavad mode: the painted box, crest, door pairs on hinges, live windows, story pages, the shrine
 src/styles.js       the four crafts: procedural textures, material variants, rounded geometry, wool shells
 src/audio.js        Bhupali harp, drone, bells, paper flaps and button ticks
 lib/                the papercraft kit (MIT, xikhar/papercraft): paper, cards, hinges, springs, lens, sound
@@ -190,6 +215,11 @@ docs/               logo and screenshots
 ## ✦ Roadmap
 
 **Next for Setu**
+- [x] **Kavad mode**: the story as a painted story-shrine, door by door
+- [x] Wool: fuzzy silhouette fins, felt stars and fairy lights
+- [ ] Rasa and raga: the music follows the prahar (Bhairav at dawn, Yaman at evening, Malkauns at night) and each scene's rasa tints the light
+- [ ] Shadow-puppet night: the scenes replayed as glowing Tholu Bommalata puppets behind a lamp-lit screen
+- [ ] Ganjifa cards: a round painted card for every scene to collect
 - [ ] Narration: an optional voice reading each scene (Hindi and English), and subtitles in more Indian languages
 - [ ] Felt stars and fairy lights on the wool cloth; terracotta (Bankura) and Kalamkari as more crafts
 - [ ] A shell-texture fuzz for the wool ground tiles' edges, and clay patches as raised slabs

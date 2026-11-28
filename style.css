@@ -29,8 +29,8 @@ b { font-weight: 700; }
 body[data-phase="intro"] #intro,
 body:is([data-phase="draw"], [data-phase="ready"]) #drawbar,
 body[data-phase="end"] #endcard,
-body[data-phase="journey"] #playbar,
-body:is([data-phase="journey"], [data-phase="return"]) #chapters { transform: perspective(900px) rotateX(0); opacity: 1; visibility: visible; transition: transform .8s var(--ease-paper) .15s, opacity .25s .15s, visibility 0s; }
+body:is([data-phase="journey"], [data-phase="kavad"]) #playbar,
+body:is([data-phase="journey"], [data-phase="return"], [data-phase="kavad"]) #chapters { transform: perspective(900px) rotateX(0); opacity: 1; visibility: visible; transition: transform .8s var(--ease-paper) .15s, opacity .25s .15s, visibility 0s; }
 
 /* ---- brand ---- */
 .brand { top: 16px; left: 16px; padding: 10px 14px 9px; display: flex; flex-direction: column; gap: 4px; z-index: 5; animation: drop .9s var(--ease-paper) both; }
@@ -204,3 +204,7 @@ body:not([data-phase="loading"]) #loading { opacity: 0; transform: scale(.96) ro
 #tag.show { opacity: 1; scale: 1; rotate: -1deg; }
 #tag b { font: 700 15px/1.1 'Cormorant Garamond', serif; letter-spacing: .02em; }
 #tag span { font: 400 14px/1.1 Kalam, serif; color: var(--verm); }
+
+/* Kavad: the story is on the doors, so the floating caption only speaks at the shrine */
+body[data-phase="kavad"][data-kpage="1"] #caption { opacity: 0; pointer-events: none; }
+.choices { gap: 10px; }

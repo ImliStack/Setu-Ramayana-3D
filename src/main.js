@@ -8,6 +8,7 @@ import { windSway } from '../lib/paper-motion.js';
 import { MAP, RIVERS, STATIONS, HOMECOMING, biome, isWater, riverAt, inSea, epicRoute, sketchPrint, BIOME_NAMES } from './world.js';
 import { KINDS, LANDMARKS, figure, bird, setPaper } from './pieces.js';
 import { Song, noteFor } from './audio.js';
+import { createKavad, KAVAD } from './kavad.js';
 import { STYLES, applyStyle, glowTargets, environmentFor, feltMaterial } from './styles.js';
 
 const $ = (id) => document.getElementById(id);
@@ -325,6 +326,10 @@ function updateCamera(dt, t) {
     W.target.set((ax * 2 + bx) / 3, 0.8, (az * 2 + bz) / 3); W.az = Math.sin(t * 0.05) * 0.28 + cam.userAz; W.pitch = 40; W.dist = 36 * cam.userZoom;
   } else if (cam.mode === 'pushpaka' && pushpaka) {
     W.target.copy(pushpaka.node.position).setY(3); W.az = Math.sin(t * 0.08) * 0.35 + cam.userAz; W.pitch = 36; W.dist = 48 * cam.userZoom;
+  } else if (cam.mode === 'kavad' && kavad) {
+    W.target.copy(kavad.center()); W.az = Math.sin(t * 0.1) * 0.07 + cam.userAz * 0.5; W.pitch = 9;
+    const f = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), wide = KAVAD.W + 2 * (KAVAD.W / 2) * Math.cos(22 * Math.PI / 180) + 1.5;
+    W.dist = Math.max((KAVAD.H + 4.8) * 1.32 / 2 / f, wide * 1.12 / 2 / (f * camera.aspect)) * cam.userZoom;   // room for the chapter strip above and the controls below
   } else if (cam.mode === 'map') { W.az = cam.userAz * 0.3 + (state.phase === 'intro' ? Math.sin(t * 0.12) * 0.06 : 0); }
   const k = 1 - Math.exp(-dt * (cam.mode === 'map' ? 1.8 : 1.6));
   cam.target.lerp(W.target, k); cam.az += (W.az - cam.az) * k; cam.pitch += (W.pitch - cam.pitch) * k; cam.dist += (W.dist - cam.dist) * k;
@@ -358,7 +363,7 @@ function buildChapters() {
 function updateChapters() {
   const items = [...$('chapters').querySelectorAll('li')]; if (!items.length || !PATH) return;
   const done = state.phase === 'return' ? items.length - 1 : stationsOnPath.filter((s) => s.seen).length;
-  items.forEach((li, i) => { li.classList.toggle('done', i < done - 1 || (state.phase === 'return' && i < items.length - 1)); li.classList.toggle('now', i === done - 1 && state.phase === 'journey' || (state.phase === 'return' && i === items.length - 1)); });
+  items.forEach((li, i) => { li.classList.toggle('done', i < done - 1 || (state.phase === 'return' && i < items.length - 1)); li.classList.toggle('now', i === done - 1 && ['journey', 'kavad'].includes(state.phase) || (state.phase === 'return' && i === items.length - 1)); });
   const prog = state.phase === 'return' ? 1 : state.S / PATH.len;
   $('chapters').querySelector('.fill').style.width = `${(prog * 100).toFixed(1)}%`;
 }
@@ -393,7 +398,7 @@ function found_cache(el) { const now = performance.now(); if (!hoverDirty && now
 function findTag(o) { while (o) { if (o.userData.tag) return o; o = o.parent; } return null; }
 function updateHover() {
   const el = $('tag');
-  if (!hoverAt || !['journey', 'return', 'lamps', 'end', 'ready'].includes(state.phase)) { if (hovered) { hovered = null; el.classList.remove('show'); canvas.style.cursor = ''; } return; }
+  if (!hoverAt || !['journey', 'return', 'lamps', 'end', 'ready', 'kavad'].includes(state.phase)) { if (hovered) { hovered = null; el.classList.remove('show'); canvas.style.cursor = ''; } return; }
   if (found_cache(el)) return;   // the ray is cast only when the pointer moved, or every quarter second as the camera glides
   ndc.set(hoverAt[0] / innerWidth * 2 - 1, -(hoverAt[1] / innerHeight) * 2 + 1); pick3.setFromCamera(ndc, camera);
   const hits = pick3.intersectObjects(world.children, true);
@@ -444,7 +449,7 @@ function toDraw() {
   const m = $('draw-msg'); m.classList.remove('warn'); m.innerHTML = 'Press and drag. Start in the north at <b>Mithila</b> or <b>Ayodhya</b>, pass the glowing circles, and finish at <b>Lanka</b>, the island in the south.';
   hint('Each circle is a chapter of the story');
 }
-function resetAll() { clearWorld(); PATH = null; ink.geometry.dispose(); ink.geometry = new THREE.BufferGeometry(); hideCaption(); moodK = 0; setMapView(); cam.userAz = 0; state.paused = false; }
+function resetAll() { if (kavad) kavad.group.visible = false; state.kav = null; document.body.dataset.kpage = '0'; clearWorld(); PATH = null; ink.geometry.dispose(); ink.geometry = new THREE.BufferGeometry(); hideCaption(); moodK = 0; setMapView(); cam.userAz = 0; state.paused = false; }
 function watchEpic() { song.unlock(); resetAll(); const raw = epicRoute(); adoptPath(raw, notesFor(raw)); state.epic = true; begin(); }
 function begin() {
   if (!PATH) return;
@@ -471,6 +476,67 @@ function onBeat(st, i) {
     state.leap = { w: hanu, t: 0, to: { x: hanu.h.group.position.x - 20, z: MAP.z0 + 6 }, h: 16, dur: 2.2, onBack: () => {} };
   }
   if (st.id === 'lanka' && i === 2) { if (ravana) { ravana.h.set(0); song.flap({ size: 1 }); } const s = walkers.find((w) => w.id === 'sita'); if (s.taken) { s.taken = false; setTimeout(() => s.h.set(1), 1200); } }
+}
+
+// ---- Kavad mode: the story told door by door ----------------------------------------------------------------------
+let kavad = null;
+const stationCam = new THREE.PerspectiveCamera(34, (KAVAD.W / 2 - 0.95) / (KAVAD.H - 3.1), 1, 400);
+function aimStation(c, st) { c.position.set(st.x + 3, 21, st.z + 22); c.lookAt(st.x, 0.6, st.z - 1.5); c.updateMatrixWorld(); fitShadow(lights, new THREE.Vector3(st.x, 0, st.z)); }
+function ensureKavad() {
+  if (!kavad) {
+    const figs = ['lakshmana', 'rama', 'sita', 'hanuman'].map((id) => protos[id][0].clone());
+    kavad = createKavad({ scene, renderer, position: new THREE.Vector3(0, 0, MAP.z1 + 62), figures: figs });
+    applyStyle([kavad.group], state.style);   // the figures take the craft; the box stays painted wood
+  }
+  return kavad;
+}
+function openKavad() {
+  song.unlock(); resetAll();
+  const raw = epicRoute(); adoptPath(raw, notesFor(raw));
+  ensureKavad().build(stationsOnPath); kavad.group.visible = true;
+  Object.assign(state, { S: 0, pause: 0, noteIdx: 0, bloomR: 0, t: 0, leap: null, paused: false, beats: null, carry: null });
+  stationsOnPath.forEach((s) => (s.seen = false));
+  state.kav = { i: -1, beat: 0, left: 2.4, done: 0 };
+  walkers.forEach((w) => { if (!w.waiting) { w.h.group.visible = true; w.h.reset(1); } });
+  cam.mode = 'kavad'; cam.userAz = 0; cam.userZoom = 1; moodK = 0;
+  buildChapters(); setPhase('kavad'); document.body.dataset.kpage = '1'; syncButtons(); song.startDrone();
+  hint('The Kavad opens one pair of doors for each place · Next and Back turn the scenes');
+  setTimeout(() => { if (state.phase === 'kavad') hint(''); }, 7000);
+}
+function kavadShow() {
+  const K = state.kav, st = stationsOnPath[K.i];
+  kavad.page(K.i, K.beat); K.left = readTime({ line: st.events[K.beat] }) + (K.beat === 0 ? 1.4 : 0.4);
+  if (K.beat) song.pluck(noteFor(st.note + K.beat), { vel: 0.08 });
+  onBeat(st, K.beat);
+  $('caption').querySelector('p').textContent = st.events[K.beat];   // screen readers still hear the scene
+}
+function kavadOpen(i) {
+  const K = state.kav; K.i = i; K.beat = 0; K.done = 0; document.body.dataset.kpage = '1'; hideCaption();
+  stationsOnPath.forEach((s, k) => (s.seen = k <= i));
+  const st = stationsOnPath[i]; state.S = st.s; state.leap = null;
+  storyFlags(); revealUpTo(state.S);
+  kavad.setOpen(i); kavad.goLive(i, 16); song.bell(noteFor(st.note) - 12, 0.12); song.flap({ size: 0.9 });
+  kavadShow();
+}
+function kavadFinale() {
+  const K = state.kav, n = stationsOnPath.length; K.i = n; K.done = state.t;
+  stationsOnPath.forEach((s) => (s.seen = true)); storyFlags();
+  kavad.setOpen(n); song.flap({ size: 1 }); song.stopDrone();
+  document.body.dataset.kpage = '0'; showCaption(HOMECOMING);
+  [0, 4, 7, 9, 12, 16].forEach((d, i) => setTimeout(() => song.bell(62 + d, 0.1), 600 + i * 650));
+  setTimeout(() => { if (state.phase === 'kavad' && state.kav && state.kav.done) { setPhase('end'); hideCaption(); } }, 11000);
+}
+function kavadNext() {
+  const K = state.kav, n = stationsOnPath.length; if (!K) return;
+  if (K.i >= 0 && K.i < n && K.beat < stationsOnPath[K.i].events.length - 1) { K.beat++; kavadShow(); }
+  else if (K.i < n - 1) kavadOpen(K.i + 1);
+  else if (K.i === n - 1) kavadFinale();
+}
+function kavadPrev() {
+  const K = state.kav, n = stationsOnPath.length; if (!K) return;
+  if (K.i >= 0 && K.i < n && K.beat > 0) { K.beat--; kavadShow(); }
+  else if (K.i > 0 && K.i < n) kavadOpen(K.i - 1);
+  else if (K.i === n) kavadOpen(n - 1);
 }
 
 function homecoming() {   // the Pushpaka carries them home along the same road, lighting every lamp it passes
@@ -522,6 +588,11 @@ function tick() {
     while (state.noteIdx < state.notes.length && state.notes[state.noteIdx].s <= state.S) { song.pluck(state.notes[state.noteIdx].midi, { vel: 0.1 }); state.noteIdx++; }
     moodK = 0.92 * state.S / PATH.len;
     if (state.S >= PATH.len && state.pause <= 0) homecoming();
+  }
+  if (ph === 'kavad' && run && state.kav) {
+    const K = state.kav;
+    if (!K.done) { K.left -= dt; if (K.left <= 0) kavadNext(); }
+    const want = K.i >= stationsOnPath.length ? 1 : 0.92 * state.S / PATH.len; moodK += (want - moodK) * Math.min(1, dt * 0.7);
   }
   if (ph === 'return' && run) {
     pushpaka.t += dt;
@@ -587,7 +658,8 @@ function tick() {
     const lay = b.node.children[0], fl = Math.sin(t * 9 + b.ph) * 0.6; lay.children[1].rotation.y = -fl; lay.children[2].rotation.y = fl;
   }
   // walkers: puppets facing the camera, mirrored to the way they walk; Hanuman's leap to Lanka and back
-  if (PATH && ['journey', 'return'].includes(ph)) {
+  if (kavad && kavad.group.visible) { kavad.update(dt); kavad.lamps(state.kav && state.kav.done ? Math.min(1, (t - state.kav.done) / 3) : ph === 'end' ? 1 : 0); }
+  if (PATH && ['journey', 'return', 'kavad'].includes(ph)) {
     const camRight = _v.set(1, 0, 0).applyQuaternion(camera.quaternion);
     for (const w of walkers) {
       if (w.waiting) continue;
@@ -621,6 +693,7 @@ function tick() {
   }
   updateHover();
   updateCamera(dt, t);
+  if (kavad && kavad.group.visible) { kavad.renderViews(stationCam, aimStation); fitShadow(lights, cam.target); }
   post.render(t);
   requestAnimationFrame(tick);
 }
@@ -713,7 +786,8 @@ $('btn-style').onclick = () => { const k = Object.keys(STYLES); setStyle(k[(k.in
 // ---- buttons ------------------------------------------------------------------------------------------------------
 function syncButtons() {
   label($('btn-pause'), state.paused ? `${ICON.play}<span class="lbl">Play</span>` : `${ICON.pause}<span class="lbl">Pause</span>`);
-  label($('btn-view'), cam.mode === 'map' ? `${ICON.follow}<span class="lbl">Follow them</span>` : `${ICON.map}<span class="lbl">Map view</span>`);
+  if (state.phase === 'kavad') label($('btn-view'), cam.mode === 'kavad' ? `${ICON.follow}<span class="lbl">Step inside</span>` : `${ICON.map}<span class="lbl">The Kavad</span>`);
+  else label($('btn-view'), cam.mode === 'map' ? `${ICON.follow}<span class="lbl">Follow them</span>` : `${ICON.map}<span class="lbl">Map view</span>`);
   label($('btn-speed'), `${ICON.speed}<span class="lbl">${state.speed}×</span>`);
   label($('btn-prev'), `${ICON.prev}<span class="lbl">Back</span>`);
   label($('btn-next'), `<span class="lbl">Next</span>${ICON.next}`);
@@ -723,11 +797,13 @@ let ready = false, queued = null;
 const whenReady = (fn) => () => { song.unlock(); if (ready) fn(); else { queued = fn; $('intro').classList.add('waiting'); } };
 $('c-watch').onclick = whenReady(() => watchEpic());
 $('c-draw').onclick = whenReady(() => toDraw());
+$('c-kavad').onclick = whenReady(() => openKavad());
 $('btn-clear').onclick = () => toDraw();
 $('btn-back').onclick = () => toIntro();
 $('btn-redraw').onclick = () => toDraw();
 $('btn-begin').onclick = () => begin();
 $('btn-again').onclick = () => watchEpic();
+$('btn-kavad-again').onclick = () => openKavad();
 $('btn-own').onclick = () => { song.unlock(); toDraw(); };
 // ---- back / next: scene by scene, place by place -------------------------------------------------------------------
 function storyFlags() {   // who is where follows from which places have been seen
@@ -753,11 +829,13 @@ function gotoStation(i) {
 }
 const currentStation = () => { let k = -1; stationsOnPath.forEach((s, i) => { if (s.seen) k = i; }); return k; };
 function nextScene() {
+  if (state.phase === 'kavad') return kavadNext();
   const B = state.beats;
   if (B && B.i < B.st.events.length - 1) { B.left = 0; return; }
   gotoStation(currentStation() + 1);
 }
 function prevScene() {
+  if (state.phase === 'kavad') return kavadPrev();
   const B = state.beats;
   if (B && B.i > 0) { B.i -= 2; B.left = 0; return; }
   const k = currentStation(); gotoStation(B ? k - 1 : k);
@@ -767,11 +845,11 @@ $('btn-prev').onclick = () => prevScene();
 $('btn-names').onclick = () => { state.labels = !state.labels; try { localStorage.setItem('setu-labels', state.labels ? 'on' : 'off'); } catch {} if (!state.labels) $('tag').classList.remove('show'); syncButtons(); };
 
 $('btn-pause').onclick = () => { state.paused = !state.paused; syncButtons(); };
-$('btn-view').onclick = () => { if (cam.mode === 'map') cam.mode = 'follow'; else setMapView(); syncButtons(); };
+$('btn-view').onclick = () => { if (state.phase === 'kavad') cam.mode = cam.mode === 'kavad' ? 'follow' : 'kavad'; else if (cam.mode === 'map') cam.mode = 'follow'; else setMapView(); syncButtons(); };
 $('btn-speed').onclick = () => { state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 0.5 : 1; syncButtons(); };
 $('btn-sound').onclick = () => { song.unlock(); song.setMuted(!song.muted); $('btn-sound').classList.toggle('muted', song.muted); $('btn-sound').setAttribute('aria-label', song.muted ? 'Turn sound on' : 'Turn sound off'); };
 $$('.btn-share').forEach((b) => (b.onclick = async () => { const f = b.querySelector('.p-front') || b, old = f.innerHTML; try { await navigator.clipboard.writeText(location.href); f.textContent = 'Link copied ✓'; } catch { f.textContent = 'Copy the address bar'; } setTimeout(() => (f.innerHTML = old), 2200); }));
-addEventListener('keydown', (e) => { if (state.phase === 'journey') { if (e.key === 'ArrowRight') nextScene(); if (e.key === 'ArrowLeft') prevScene(); } if (e.key === 'n' || e.key === 'N') $('btn-names').click(); if (e.key === ' ' && state.phase === 'journey') { e.preventDefault(); $('btn-pause').click(); } if (e.key === 'Escape' && ['draw', 'ready'].includes(state.phase)) toIntro(); });
+addEventListener('keydown', (e) => { if (['journey', 'kavad'].includes(state.phase)) { if (e.key === 'ArrowRight') nextScene(); if (e.key === 'ArrowLeft') prevScene(); } if (e.key === 'n' || e.key === 'N') $('btn-names').click(); if (e.key === ' ' && ['journey', 'kavad'].includes(state.phase)) { e.preventDefault(); $('btn-pause').click(); } if (e.key === 'Escape' && ['draw', 'ready'].includes(state.phase)) toIntro(); });
 
 // ---- start ----------------------------------------------------------------------------------------------------------
 (async () => {
