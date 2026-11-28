@@ -1,0 +1,584 @@
+// Setu / main.js: the whole Ramayana as a pop-up paper world. Watch the classic route, or draw your own line on the
+// pencil map: it sings as you draw, then Rama, Sita and Lakshmana walk it and the world folds up around them, from
+// Mithila to Lanka, and the Pushpaka carries them home to Ayodhya for Deepavali.
+import * as THREE from 'three';
+import { rng } from '../lib/paperkit-2d.js';
+import { paperTextures, paperMaterial, paperLights, enableSoftShadows, fitShadow, PaperPost, hinge } from '../lib/paperkit-3d.js';
+import { windSway } from '../lib/paper-motion.js';
+import { MAP, RIVERS, STATIONS, HOMECOMING, biome, isWater, riverAt, inSea, epicRoute, sketchPrint, BIOME_NAMES } from './world.js';
+import { KINDS, LANDMARKS, figure, bird, setPaper } from './pieces.js';
+import { Song, noteFor } from './audio.js';
+
+const $ = (id) => document.getElementById(id);
+const $$ = (sel) => document.querySelectorAll(sel);
+
+// ---- renderer, scene, camera, lens ---------------------------------------------------------------------------------
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+$('stage').appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#3a1c16');
+const camera = new THREE.PerspectiveCamera(28, 16 / 9, 1, 900);
+const paper = paperTextures(renderer, { color: '#f4ead6', seed: 7 }); setPaper(paper);
+const lights = paperLights(scene, { shadowExtent: 34, mapSize: 2048, distance: 80 });
+enableSoftShadows(lights.key, { softness: 0.22, maxPenumbra: 1.0 });
+const post = new PaperPost(renderer, scene, camera, { maxBlur: 11, focusBand: 0.3, ramp: 0.4, haze: '#e6cfa0', hazeStart: 60, hazeEnd: 220, hazeAmount: 0.2, aoRadius: 1.2 });
+const MW = MAP.x1 - MAP.x0, MD = MAP.z1 - MAP.z0;
+let vw = 0, vh = 0;
+function fitView() {   // a hidden pane reports 0 x 0: wait for a real size, and refit whenever it changes
+  const w = innerWidth, h = innerHeight; if (!w || !h || (w === vw && h === vh)) return; vw = w; vh = h;
+  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); post.setSize(w, h);
+  if (cam.mode === 'map') cam.want.dist = mapDist();
+}
+
+// ---- the page: a Pattachitra cloth under an inked map --------------------------------------------------------------
+async function buildGround() {
+  await Promise.race([document.fonts.load('40px Kalam'), new Promise((r) => setTimeout(r, 2500))]);
+  const W = 4096, H = Math.round(W * MD / MW), c = document.createElement('canvas'); c.width = W; c.height = H;
+  sketchPrint(c.getContext('2d'), W, H, { paper: paper.sheet });
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(MW * 6, MD * 6), paperMaterial({ color: '#7a3226', map: paper.map, normalMap: paper.normalMap }));
+  cloth.rotation.x = -Math.PI / 2; cloth.position.y = -0.03; cloth.receiveShadow = true; scene.add(cloth);
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(MW, MD), paperMaterial({ map: tex, normalMap: paper.normalMap, normalScale: 0.5 }));
+  g.rotation.x = -Math.PI / 2; g.position.set((MAP.x0 + MAP.x1) / 2, 0, (MAP.z0 + MAP.z1) / 2); g.receiveShadow = true; scene.add(g);
+}
+
+// ---- colour patches that drop onto the page (the world being painted in) ------------------------------------------
+const TILE_COLORS = {
+  kosala: ['#cfc76e', '#bdbf66', '#d6bf62', '#c4cc7a'], forest: ['#7e9a52', '#6f8c4a', '#8aa25c', '#73944c'], rocky: ['#c6a67a', '#b9986c', '#d0b088', '#c09e70'],
+  coast: ['#a9b066', '#9eaa5e', '#b4b870'], sand: ['#ecd6a2', '#e4ca90', '#f1dfb0'], lanka: ['#d8b65e', '#cca650', '#e0c070'], sea: null,
+};
+function waterTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  g.drawImage(paper.sheet, 0, 0, 512, 512); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#3e98a2'; g.fillRect(0, 0, 512, 512);
+  g.globalCompositeOperation = 'source-over'; const r = rng(4);
+  for (let i = 0; i < 60; i++) { const x = r() * 512, y = r() * 512, s = 10 + r() * 14; g.strokeStyle = r() < 0.6 ? 'rgba(240,236,214,0.55)' : 'rgba(30,90,100,0.45)'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.arc(x, y, s, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 9, 1 / 9); return t;
+}
+let waterMat, sandMat;
+const matCache = new Map();
+const tileMat = (color) => { if (!matCache.has(color)) matCache.set(color, paperMaterial({ color, map: paper.map, normalMap: paper.normalMap, normalScale: 0.5 })); return matCache.get(color); };
+const drops = [];
+function polyMesh(pts, mat, y) {
+  const geo = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)))); geo.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(geo, mat); m.position.y = y; m.receiveShadow = true; m.visible = false; return m;
+}
+function buildPatches() {
+  const r = rng(21), cell = 3.4; let i = 0;
+  for (let gz = MAP.z0 + 1; gz < MAP.z1; gz += cell) for (let gx = MAP.x0 + 1; gx < MAP.x1; gx += cell) {
+    const cx = gx + (r() - 0.5) * 1.4, cz = gz + (r() - 0.5) * 1.4, b = biome(cx, cz);
+    const n = 9, rad = 2.3 + r() * 0.5, ph = r() * 6.28, pts = [];
+    for (let k = 0; k < n; k++) { const a = ph + k / n * Math.PI * 2, rr = rad * (0.85 + r() * 0.3); pts.push([Math.cos(a) * rr, Math.sin(a) * rr]); }
+    const cols = TILE_COLORS[b], mat = cols ? tileMat(cols[Math.floor(r() * cols.length)]) : waterMat;
+    const m = polyMesh(pts, mat, 0.03 + (i++ % 9) * 0.004); m.position.x = cx; m.position.z = cz; scene.add(m);
+    drops.push({ x: cx, z: cz, mesh: m, t: -1, y: m.position.y, spin: (r() - 0.5) * 2 });
+  }
+  for (const k in RIVERS) {
+    const R = RIVERS[k], P = R.pts, n = P.length;
+    const side = (i, s, pad) => { const [ax, az] = P[Math.max(0, i - 1)], [bx, bz] = P[Math.min(n - 1, i + 1)], L = Math.hypot(bx - ax, bz - az) || 1; const hw = (R.hw(i / (n - 1)) + pad) * s; return [P[i][0] - (bz - az) / L * hw, P[i][1] + (bx - ax) / L * hw]; };
+    for (let i = 0; i < n - 1; i += 3) {
+      const ids = []; for (let q = i; q <= Math.min(n - 1, i + 4); q++) ids.push(q);
+      for (const [pad, mat, y] of [[0.7, sandMat, 0.075], [0, waterMat, 0.09]]) {
+        const pts = [...ids.map((q) => side(q, 1, pad)), ...[...ids].reverse().map((q) => side(q, -1, pad))];
+        const m = polyMesh(pts, mat, y); scene.add(m);
+        const [mx, mz] = P[Math.min(n - 1, i + 2)]; drops.push({ x: mx, z: mz, mesh: m, t: -1, y, spin: 0, flow: true });
+      }
+    }
+  }
+}
+
+// ---- prototypes: every kind printed in a few variants (cut once, cloned) ------------------------------------------
+const protos = {}, glowMats = new Set();
+const PLAN = [['mango', 3], ['sal', 3], ['banyan', 2], ['palm', 3], ['ashoka', 2], ['bush', 3], ['rock', 3], ['boulders', 1], ['hills', 3], ['rockhills', 2], ['reeds', 2], ['lotus', 1], ['marigolds', 2], ['deer', 2], ['peacock', 1], ['monkey', 1], ['elephant', 1], ['cow', 1], ['hut', 2], ['house', 3], ['diya', 1], ['wave', 3], ['boat', 3], ['stone', 3], ['stepping', 2]];
+async function cutPaper(onProgress) {
+  const jobs = [];
+  for (const [k, n] of PLAN) for (let v = 0; v < n; v++) jobs.push(() => { (protos[k] ||= []).push(KINDS[k](rng(100 + v * 31 + k.length), v + 1)); });
+  jobs.push(() => { protos.goldenDeer = [KINDS.deer(rng(7), 9, true)]; });
+  for (const id of ['rama', 'sita', 'lakshmana', 'hanuman', 'shabari', 'guha']) jobs.push(() => { protos[id] = [figure(id, 3)]; });
+  for (const k of ['palace', 'gopuram', 'sandals', 'bow', 'ravana', 'pushpaka']) jobs.push(() => { protos[k] = [LANDMARKS[k](1)]; });
+  jobs.push(() => { protos.lankaTower = [LANDMARKS.lankaTower(1, 6), LANDMARKS.lankaTower(2, 8), LANDMARKS.lankaTower(3, 5)]; });
+  jobs.push(() => { protos.ajanta = [LANDMARKS.ajantaShip(1)]; });
+  jobs.push(() => { protos.barge = [LANDMARKS.peacockBarge(1)]; });
+  jobs.push(() => { protos.bird = [bird(1)]; });
+  for (let i = 0; i < jobs.length; i++) { jobs[i](); onProgress(i + 1, jobs.length); await new Promise((r) => setTimeout(r, 0)); }
+  for (const k in protos) for (const p of protos[k]) p.traverse((o) => { if (o.isMesh) { o.castShadow = k !== 'bird'; o.receiveShadow = true; for (const m of [].concat(o.material)) if (m.emissiveMap) glowMats.add(m); } });
+}
+const pick = (k, r) => { const a = protos[k]; return a[Math.floor(r() * a.length)].clone(); };
+
+// ---- glow sprites: a diya's flame, a sky lantern ------------------------------------------------------------------
+function glowTexture(kind) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  if (kind === 'lantern') {
+    const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(255,200,110,0.55)'); gr.addColorStop(1, 'rgba(255,140,60,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = '#ffb04a'; g.beginPath(); g.moveTo(48, 44); g.lineTo(80, 44); g.lineTo(76, 88); g.lineTo(52, 88); g.closePath(); g.fill();
+    g.fillStyle = '#fff0c0'; g.beginPath(); g.ellipse(64, 70, 8, 12, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#c8402a'; g.fillRect(47, 42, 34, 5); g.fillRect(51, 86, 26, 4);
+  } else {
+    const gr = g.createRadialGradient(64, 64, 2, 64, 64, 64); gr.addColorStop(0, 'rgba(255,240,190,1)'); gr.addColorStop(0.18, 'rgba(255,190,90,0.85)'); gr.addColorStop(0.5, 'rgba(255,140,50,0.22)'); gr.addColorStop(1, 'rgba(255,120,40,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+let flameMat, lanternMat, ringMat;
+function ringTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.strokeStyle = 'rgba(200,64,42,0.95)'; g.lineWidth = 10; g.setLineDash([18, 12]); g.beginPath(); g.arc(128, 128, 110, 0, Math.PI * 2); g.stroke();
+  const gr = g.createRadialGradient(128, 128, 0, 128, 128, 120); gr.addColorStop(0, 'rgba(226,165,49,0.35)'); gr.addColorStop(1, 'rgba(226,165,49,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// ---- the path ----------------------------------------------------------------------------------------------------
+let PATH = null;
+function makePath(raw) {
+  let p = raw.slice();
+  for (let it = 0; it < 3; it++) { const q = [p[0]]; for (let i = 0; i < p.length - 1; i++) { const [a, b] = [p[i], p[i + 1]]; q.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } q.push(p[p.length - 1]); p = q; }
+  const out = [p[0]];
+  for (let i = 1; i < p.length; i++) if (Math.hypot(p[i][0] - out[out.length - 1][0], p[i][1] - out[out.length - 1][1]) >= 0.5) out.push(p[i]);
+  const s = [0]; for (let i = 1; i < out.length; i++) s.push(s[i - 1] + Math.hypot(out[i][0] - out[i - 1][0], out[i][1] - out[i - 1][1]));
+  return { pts: out, s, len: s[s.length - 1] };
+}
+function posAt(S) {
+  const { pts, s } = PATH; S = Math.max(0, Math.min(PATH.len, S));
+  let lo = 0, hi = s.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; s[m] <= S ? lo = m : hi = m; }
+  const t = (S - s[lo]) / Math.max(1e-6, s[hi] - s[lo]);
+  return [pts[lo][0] + (pts[hi][0] - pts[lo][0]) * t, pts[lo][1] + (pts[hi][1] - pts[lo][1]) * t, Math.atan2(pts[hi][0] - pts[lo][0], pts[hi][1] - pts[lo][1])];
+}
+function nearestS(x, z) { let best = 1e9, bs = 0; const { pts, s } = PATH; for (let i = 0; i < pts.length; i++) { const d = (pts[i][0] - x) ** 2 + (pts[i][1] - z) ** 2; if (d < best) { best = d; bs = s[i]; } } return [Math.sqrt(best), bs]; }
+function ribbon(pts, w, y) {
+  const pos = [], idx = [];
+  for (let i = 0; i < pts.length; i++) {
+    const [ax, az] = pts[Math.max(0, i - 1)], [bx, bz] = pts[Math.min(pts.length - 1, i + 1)], L = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / L * w / 2, nz = (bx - ax) / L * w / 2;
+    pos.push(pts[i][0] + nx, y, pts[i][1] + nz, pts[i][0] - nx, y, pts[i][1] - nz);
+    if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+const ink = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#b23a22', transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false })); ink.renderOrder = 2; scene.add(ink);
+const trailMat = paperMaterial({ color: '#ead39c', map: paper.map, normalMap: paper.normalMap, side: THREE.DoubleSide });
+let trail = null;
+
+// ---- the world placed along a path --------------------------------------------------------------------------------
+const world = new THREE.Group(); scene.add(world);
+const fx = new THREE.Group(); scene.add(fx);          // sprites: flames, lanterns, station rings
+let pops = [], stones = [], diyas = [], ships = [], walkers = [], birds = [], lanterns = [], rings = [], stationsOnPath = [];
+let goldenDeer = null, ravana = null, pushpaka = null, pond = null;
+const WEIGHTS = {
+  kosala: [['mango', 30], ['house', 14], ['cow', 8], ['bush', 14], ['marigolds', 12], ['elephant', 3], ['rock', 4], ['peacock', 4], ['banyan', 5]],
+  forest: [['sal', 34], ['banyan', 9], ['mango', 9], ['bush', 14], ['deer', 7], ['peacock', 6], ['hut', 3], ['rock', 6], ['hills', 3]],
+  rocky: [['boulders', 22], ['rock', 18], ['monkey', 10], ['bush', 10], ['mango', 10], ['rockhills', 6], ['sal', 6]],
+  coast: [['palm', 40], ['bush', 14], ['hut', 7], ['marigolds', 10], ['rock', 8]],
+  sand: [['palm', 16], ['rock', 8], ['boat', 4]],
+  lanka: [['ashoka', 30], ['lankaTower', 18], ['bush', 10], ['peacock', 5], ['palm', 10], ['marigolds', 8]],
+  sea: [['wave', 10]],
+};
+const SWAY = { mango: 0.8, sal: 0.6, banyan: 0.4, palm: 1.0, ashoka: 0.6, bush: 0.4, reeds: 0.9, lotus: 0.5, marigolds: 0.5 };
+function choose(list, r) { let t = list.reduce((a, [, w]) => a + w, 0) * r(); for (const [k, w] of list) { if ((t -= w) <= 0) return k; } return list[0][0]; }
+function addPop(node, x, z, { yaw = 0, scale = 1, kind = '', size = 0.4, station = null, y = 0 } = {}) {
+  node.scale.setScalar(scale);
+  const h = hinge(node, { at: new THREE.Vector3(x, y, z), yaw, open: 0, size });
+  h.group.visible = false; world.add(h.group);
+  const p = { h, x, z, kind, station, done: false, swayK: SWAY[kind] ?? 0 };
+  pops.push(p); return p;
+}
+function clearWorld() {
+  world.clear(); fx.clear();
+  pops = []; stones = []; diyas = []; ships = []; walkers = []; birds = []; lanterns = []; rings = [];
+  goldenDeer = ravana = pushpaka = pond = null;
+  for (const d of drops) { d.t = -1; d.mesh.visible = false; }
+  if (trail) { scene.remove(trail); trail = null; }
+  buildRings();
+}
+function buildRings() {   // the places of the story, pulsing on the map while you choose or draw
+  for (const st of STATIONS) { const s = new THREE.Sprite(ringMat); s.position.set(st.x, 0.6, st.z); s.scale.setScalar(7); s.material.depthWrite = false; s.userData.st = st; fx.add(s); rings.push(s); }
+}
+function placeWorld() {
+  clearWorld();
+  const r = rng(Math.floor(PATH.len * 13) + 5);
+  stationsOnPath = [];
+  for (const st of STATIONS) { const [d, s] = nearestS(st.x, st.z); st.onPath = d < 7.5; st.s = s; st.seen = false; if (st.onPath) stationsOnPath.push(st); }
+  stationsOnPath.sort((a, b) => a.s - b.s);
+  const nearStation = (x, z, d) => STATIONS.some((s) => Math.hypot(s.x - x, s.z - z) < d);
+  // landmarks
+  for (const st of STATIONS) {
+    const KEY = ['palace', 'bow', 'guha', 'boat', 'sandals', 'goldenDeer', 'shabari', 'gopuram', 'ravana', 'hills', 'rockhills'];
+    const L = (k, dx, dz, o = {}) => {   // keep the road clear: dressing that lands on the path moves off it, or is left out
+      let x = st.x + dx, z = st.z + dz; const [d, s] = nearestS(x, z);
+      if (d < 2.6) { if (!KEY.includes(k)) return null; const [px, pz, yaw] = posAt(s), sd = Math.sign((x - px) * Math.cos(yaw) - (z - pz) * Math.sin(yaw)) || 1; x = px + Math.cos(yaw) * 3 * sd; z = pz - Math.sin(yaw) * 3 * sd; }
+      return addPop(pick(k, r), x, z, { kind: k, size: 0.7, station: st.id, ...o });
+    };
+    if (st.id === 'mithila') { L('palace', 0, -5, { scale: 0.75, size: 0.9 }); L('bow', 0, -0.5, { scale: 1.1 }); for (const [dx, dz] of [[-5.5, -1], [5.5, -1.5]]) L('house', dx, dz, { yaw: (r() - 0.5) * 0.5 }); L('marigolds', -2.5, 1.5); L('marigolds', 2.5, 1.6); }
+    if (st.id === 'ayodhya') { L('palace', 0, -3.5, { size: 0.9 }); for (const [dx, dz] of [[-6, -1], [5.5, -1.5], [-4, 2.5], [4.5, 2.8]]) L('house', dx, dz, { yaw: (r() - 0.5) * 0.5 }); L('elephant', 7, 1.5, { yaw: -0.3 }); }
+    if (st.id === 'ganga') { L('boat', 1.5, 0.3, { scale: 1.3, size: 0.5 }); L('guha', -1.8, -2.6, { scale: 1.3 }); L('banyan', -5, -3.5); L('reeds', 3.5, -1.8); }
+    if (st.id === 'chitrakoot') { for (let k = 0; k < 3; k++) L('hills', (k - 1) * 1.2, -5 - k * 1.6, { size: 0.9, scale: 1.1 - k * 0.05 }); L('sandals', 0, 0.5); L('hut', 4, -1, { yaw: -0.4 }); }
+    if (st.id === 'panchavati') { L('hut', -2.5, -1.8, { yaw: 0.3 }); for (const dx of [-5.5, 3.5, 5.5, -4, 1]) L('banyan', dx, -4.5 - r() * 2); goldenDeer = L('goldenDeer', 3.2, 1.5, { yaw: -0.5, scale: 1.2 }); }
+    if (st.id === 'pampa') {
+      const pts = []; for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; pts.push([st.x - 3 + Math.cos(a) * 3.2 * (1 + 0.08 * Math.sin(a * 3)), st.z - 2.4 + Math.sin(a) * 2.2]); }
+      pond = polyMesh(pts, waterMat, 0.1); world.add(pond); drops.push({ x: st.x - 3, z: st.z - 2.4, mesh: pond, t: -1, y: 0.1, spin: 0, flow: true, temp: true });
+      for (const [dx, dz] of [[-4.5, -2.5], [-2, -3], [-3.2, -1.4]]) L('lotus', dx, dz, { y: 0.1, size: 0.25 });
+      L('shabari', 1.8, -0.6, { scale: 1.3 }); L('hut', 4, -2.5, { yaw: -0.3 }); L('bush', 3.2, 0.8);
+    }
+    if (st.id === 'kishkindha') { for (let k = 0; k < 3; k++) L('rockhills', (k - 1) * 1.4, -5 - k * 1.5, { size: 0.9 }); for (const [dx, dz] of [[-3, 1], [2.5, 2], [4, -1], [-1, -1.5]]) L('monkey', dx, dz, { yaw: (r() - 0.5) * 0.6 }); L('boulders', -5, -1); }
+    if (st.id === 'rameswaram') { L('gopuram', 0, -2.5, { size: 0.9, scale: 1.1 }); for (const dx of [-4, 4]) L('palm', dx, -1); for (const [dx, dz] of [[-2.5, 1.5], [2.8, 1.2]]) L('monkey', dx, dz); }
+    if (st.id === 'lanka') { [[0, -2, 1], [-3.5, -1, 0], [3.5, -0.5, 2], [-6, 1, 2], [6.5, 1.5, 0], [1.5, -4.5, 1]].forEach(([dx, dz, v]) => addPop(protos.lankaTower[v].clone(), st.x + dx, st.z + dz, { kind: 'lankaTower', size: 0.8, station: 'lanka' })); ravana = L('ravana', -1.5, 2.2, { size: 0.9, scale: 1.05 }); }
+  }
+  // the fill
+  const ph = [r() * 6, r() * 6];
+  const lush = (x, z) => 0.55 + 0.3 * Math.sin(x * 0.13 + ph[0]) * Math.sin(z * 0.16 + ph[1]) + 0.15 * Math.sin(x * 0.31 - z * 0.23);
+  const cell = 3.1;
+  for (let gz = MAP.z0 + 2; gz < MAP.z1 - 1; gz += cell) for (let gx = MAP.x0 + 2; gx < MAP.x1 - 1; gx += cell) {
+    const x = gx + (r() - 0.5) * cell * 0.8, z = gz + (r() - 0.5) * cell * 0.8, b = biome(x, z);
+    const [dp] = nearestS(x, z); if (dp < 2.4 || nearStation(x, z, 7.5)) continue;
+    const riv = riverAt(x, z, 2.2), wet = riverAt(x, z, 0.2) || inSea(x, z);
+    if (riv && !wet) { if (r() < 0.55) addPop(pick('reeds', r), x, z, { kind: 'reeds', yaw: (r() - 0.5) * 0.6 }); continue; }
+    if (riverAt(x, z, -0.4)) { if (r() < 0.25) addPop(pick('lotus', r), x, z, { kind: 'lotus', y: 0.1, size: 0.25 }); continue; }
+    if (wet && b !== 'sea') continue;
+    if (b === 'sea') { if (r() < 0.22) addPop(pick('wave', r), x, z, { kind: 'wave', y: 0.05, yaw: (r() - 0.5) * 0.3 }); continue; }
+    if (r() > lush(x, z) + 0.15) continue;
+    const k = choose(WEIGHTS[b], r), big = ['hills', 'rockhills'].includes(k);
+    addPop(pick(k, r), x, z, { kind: k, yaw: big ? (r() - 0.5) * 0.3 : (r() - 0.5) * 0.7, scale: 0.85 + r() * 0.3, size: big ? 0.9 : 0.4 });
+    if (r() < 0.35 && b !== 'sand') { const kk = choose([['bush', 3], ['marigolds', 2], ['rock', 2]], r); addPop(pick(kk, r), x + (r() - 0.5) * 2, z + 0.9 + r(), { kind: kk, scale: 0.6 + r() * 0.3, yaw: (r() - 0.5) * 0.6 }); }
+  }
+  // along the path: Setu stones on the sea (stepping stones in rivers), vanaras beside the Setu, diyas on dry land
+  let lastDiya = -99, side = 1, n = 0;
+  for (let S = 0.4; S < PATH.len; S += 0.95) {
+    const [x, z, yaw] = posAt(S);
+    if (isWater(x, z, 0.4)) {
+      const sea = inSea(x, z), st = pick(sea ? 'stone' : 'stepping', r);
+      st.rotation.set(-Math.PI / 2, 0, r() * 6.28); st.scale.setScalar(sea ? 1.35 : 1.1); st.position.set(x, -1.5, z); st.visible = false; world.add(st);
+      stones.push({ node: st, s: S, t: -1 });
+      if (sea && ++n % 4 === 0) { side = -side; addPop(pick('monkey', r), x + Math.cos(yaw) * 1.6 * side, z - Math.sin(yaw) * 1.6 * side, { kind: 'monkey', y: 0.12, yaw: (r() - 0.5) * 0.5, scale: 0.9 }); }
+    } else if (S - lastDiya > 4.2) {
+      lastDiya = S; side = -side;
+      const dx = Math.cos(yaw) * 1.5 * side, dz = -Math.sin(yaw) * 1.5 * side;
+      const d = addPop(pick('diya', r), x + dx, z + dz, { kind: 'diya', size: 0.2, scale: 1.2 });
+      const fl = new THREE.Sprite(flameMat.clone()); fl.position.set(x + dx, 1.45, z + dz); fl.scale.setScalar(2.6); fl.material.opacity = 0; fx.add(fl);
+      d.flame = fl; d.lit = 0; d.want = 0; d.s = S; diyas.push(d);
+    }
+  }
+  // ships of the southern sea
+  for (const [k, z0, x0, x1, sp] of [['ajanta', 34.5, -58, -6, 1.1], ['barge', 33, 34, 60, 0.9]]) { const node = protos[k][0].clone(); node.visible = false; world.add(node); ships.push({ node, z0, x0, x1, sp, x: (x0 + x1) / 2, dir: -1, shown: false, rise: 0 }); }
+  // travellers
+  walkers = ['rama', 'sita', 'lakshmana'].map((id, i) => ({ id, gap: i * 2.1, node: protos[id][0].clone() }));
+  walkers.push({ id: 'hanuman', gap: 6.3, node: protos.hanuman[0].clone(), waiting: true });
+  for (const w of walkers) { w.flip = 1; w.node.scale.setScalar(1.35); w.h = hinge(w.node, { open: 0, size: 0.5 }); w.h.group.visible = false; world.add(w.h.group); }
+  // a flock of paper birds
+  for (let i = 0; i < 7; i++) { const b = protos.bird[0].clone(); b.visible = false; world.add(b); birds.push({ node: b, a: i * 0.35, r: 9 + i * 0.8, h: 8 + (i % 3) * 0.7, ph: i * 0.9 }); }
+  trail = new THREE.Mesh(new THREE.BufferGeometry(), trailMat); trail.receiveShadow = true; scene.add(trail);
+}
+
+// ---- moods: dawn to the night of the lamps ------------------------------------------------------------------------
+const MOODS = [
+  { at: 0.0, key: '#ffd2a8', ki: 2.6, dir: [-0.85, 0.7, 0.5], fill: '#d0c8e0', fi: 0.85, sky: '#ffe8cc', gnd: '#a08a70', si: 0.45, exp: 0.84, haze: '#e8c8a0', shadow: '#3a200c', vig: 0.06, bg: '#3a1c16' },
+  { at: 0.25, key: '#fff0d8', ki: 3.0, dir: [-0.8, 0.95, 0.55], fill: '#ecdcc4', fi: 0.95, sky: '#fff2dc', gnd: '#b39a78', si: 0.42, exp: 0.8, haze: '#e6cfa0', shadow: '#3a200c', vig: 0.06, bg: '#3a1c16' },
+  { at: 0.62, key: '#ffc27a', ki: 3.2, dir: [-0.85, 0.55, 0.5], fill: '#c0bcd8', fi: 0.8, sky: '#ffe2c0', gnd: '#8a7a70', si: 0.42, exp: 0.86, haze: '#e6c08a', shadow: '#3c1c10', vig: 0.08, bg: '#34171a' },
+  { at: 0.84, key: '#ff9e7a', ki: 2.5, dir: [-0.87, 0.42, 0.5], fill: '#7468b0', fi: 1.15, sky: '#b09ad0', gnd: '#5a4a78', si: 0.95, exp: 1.0, haze: '#c98fa0', shadow: '#1e2050', vig: 0.12, bg: '#24162e' },
+  { at: 1.0, key: '#b8c6f4', ki: 1.9, dir: [-0.7, 0.8, 0.4], fill: '#6f86cc', fi: 1.0, sky: '#4a66c0', gnd: '#2a2c48', si: 1.15, exp: 1.12, haze: '#16204a', shadow: '#141c48', vig: 0.14, bg: '#10142c' },
+];
+const _c1 = new THREE.Color(), _c2 = new THREE.Color(), _v = new THREE.Vector3();
+const lerpC = (a, b, k) => _c1.set(a).lerp(_c2.set(b), k);
+let moodK = 0;
+function applyMood(k) {
+  let i = 0; while (i < MOODS.length - 2 && MOODS[i + 1].at <= k) i++;
+  const A = MOODS[i], B = MOODS[i + 1], t = THREE.MathUtils.clamp((k - A.at) / (B.at - A.at), 0, 1), u = t * t * (3 - 2 * t);
+  lights.key.color.copy(lerpC(A.key, B.key, u)); lights.key.intensity = A.ki + (B.ki - A.ki) * u;
+  lights.fill.color.copy(lerpC(A.fill, B.fill, u)); lights.fill.intensity = A.fi + (B.fi - A.fi) * u;
+  lights.sky.color.copy(lerpC(A.sky, B.sky, u)); lights.sky.groundColor.copy(lerpC(A.gnd, B.gnd, u)); lights.sky.intensity = A.si + (B.si - A.si) * u;
+  _v.set(...A.dir.map((v, j) => v + (B.dir[j] - v) * u)).normalize().multiplyScalar(80); lights.key.position.copy(lights.key.target.position).add(_v);
+  scene.background.copy(lerpC(A.bg, B.bg, u));
+  const o = post.o; o.exposure = A.exp + (B.exp - A.exp) * u; o.haze = '#' + lerpC(A.haze, B.haze, u).getHexString(); o.shadowTint = '#' + lerpC(A.shadow, B.shadow, u).getHexString(); o.vignette = A.vig + (B.vig - A.vig) * u; o.aoTint = o.shadowTint;
+  post.apply();
+  const night = THREE.MathUtils.smoothstep(k, 0.72, 1.0);
+  for (const m of glowMats) m.emissiveIntensity = 0.25 + night * 2.2;
+}
+
+// ---- camera ------------------------------------------------------------------------------------------------------
+const cam = { mode: 'map', target: new THREE.Vector3(0, 0, 1), az: 0, pitch: 70, dist: 260, want: { az: 0, pitch: 58, dist: 200, target: new THREE.Vector3(0, 0, 1) }, userAz: 0, userZoom: 1, follow: null };
+function mapDist() { if (!isFinite(camera.aspect) || !camera.aspect) return 200; const f = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2); return Math.max((MD * 0.5) / f, (MW * 0.5) / (f * camera.aspect)) * 1.0; }
+function setMapView() { cam.mode = 'map'; cam.want.pitch = 58; cam.want.dist = mapDist(); cam.want.target.set(0, 0, 1); }
+function updateCamera(dt, t) {
+  const W = cam.want;
+  if (cam.mode === 'follow' && PATH) {
+    const [ax, az] = posAt(state.S), [bx, bz] = posAt(state.S + 4);
+    W.target.set((ax * 2 + bx) / 3, 0.8, (az * 2 + bz) / 3); W.az = Math.sin(t * 0.05) * 0.28 + cam.userAz; W.pitch = 40; W.dist = 36 * cam.userZoom;
+  } else if (cam.mode === 'pushpaka' && pushpaka) {
+    W.target.copy(pushpaka.node.position).setY(3); W.az = Math.sin(t * 0.08) * 0.35 + cam.userAz; W.pitch = 36; W.dist = 48 * cam.userZoom;
+  } else if (cam.mode === 'map') { W.az = cam.userAz * 0.3 + (state.phase === 'intro' ? Math.sin(t * 0.12) * 0.06 : 0); }
+  const k = 1 - Math.exp(-dt * (cam.mode === 'map' ? 1.8 : 1.6));
+  cam.target.lerp(W.target, k); cam.az += (W.az - cam.az) * k; cam.pitch += (W.pitch - cam.pitch) * k; cam.dist += (W.dist - cam.dist) * k;
+  const p = THREE.MathUtils.degToRad(cam.pitch);
+  camera.position.set(cam.target.x + Math.sin(cam.az) * Math.cos(p) * cam.dist, cam.target.y + Math.sin(p) * cam.dist, cam.target.z + Math.cos(cam.az) * Math.cos(p) * cam.dist);
+  camera.lookAt(cam.target);
+  post.focus.copy(cam.target);
+  const far = cam.dist > 90, ext = far ? 75 : 34, sc = lights.key.shadow.camera;
+  if (sc.right !== ext) { sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.updateProjectionMatrix(); }
+  post.o.maxBlur = far ? 2.5 : 11; post.o.focusBand = far ? 0.7 : 0.3;
+  fitShadow(lights, far ? new THREE.Vector3(0, 0, 0) : cam.target);
+}
+
+// ---- state machine: intro -> draw -> ready -> journey -> return -> end --------------------------------------------
+const song = new Song();
+const state = { phase: 'loading', S: 0, speed: 1, paused: false, pause: 0, notes: [], noteIdx: 0, t: 0, bloomR: 0, raw: [], pushS: 0, leap: null, endAt: 0, epic: false };
+const BASE_SPEED = 4.4;
+function setPhase(p) { state.phase = p; document.body.dataset.phase = p; }
+function hint(t) { $('hint').textContent = t; }
+function showCaption(c) {
+  const el = $('caption'); el.querySelector('.kanda').textContent = c.kanda || ''; el.querySelector('h2').textContent = c.name; el.querySelector('.dev').textContent = c.dev; el.querySelector('p').textContent = c.line;
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+}
+function hideCaption() { $('caption').classList.remove('show'); }
+function buildChapters() {
+  const ol = $('chapters').querySelector('ol'); ol.innerHTML = '';
+  for (const st of stationsOnPath) { const li = document.createElement('li'); li.innerHTML = `<span>${st.name}</span>`; li.title = `${st.kanda} · ${st.name}`; li.dataset.id = st.id; ol.appendChild(li); }
+  const li = document.createElement('li'); li.innerHTML = '<span>Home</span>'; li.dataset.id = 'home'; ol.appendChild(li);
+}
+function updateChapters() {
+  const items = [...$('chapters').querySelectorAll('li')]; if (!items.length || !PATH) return;
+  const done = state.phase === 'return' ? items.length - 1 : stationsOnPath.filter((s) => s.seen).length;
+  items.forEach((li, i) => { li.classList.toggle('done', i < done - 1 || (state.phase === 'return' && i < items.length - 1)); li.classList.toggle('now', i === done - 1 && state.phase === 'journey' || (state.phase === 'return' && i === items.length - 1)); });
+  const prog = state.phase === 'return' ? 1 : state.S / PATH.len;
+  $('chapters').querySelector('.fill').style.width = `${(prog * 100).toFixed(1)}%`;
+}
+
+// drawing
+const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ndc = new THREE.Vector2(), hit = new THREE.Vector3();
+function groundPoint(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.ray.intersectPlane(plane, hit) ? [THREE.MathUtils.clamp(hit.x, MAP.x0 + 1, MAP.x1 - 1), THREE.MathUtils.clamp(hit.z, MAP.z0 + 1, MAP.z1 - 1)] : null; }
+let drawing = false, lastNoteAt = 0, dragging = null;
+const canvas = renderer.domElement;
+canvas.addEventListener('pointerdown', (e) => {
+  song.unlock();
+  if (state.phase === 'draw') {
+    const p = groundPoint(e); if (!p) return;
+    drawing = true; canvas.setPointerCapture(e.pointerId); state.raw = [p]; state.notes = []; lastNoteAt = 0; ink.geometry.dispose(); ink.geometry = new THREE.BufferGeometry();
+    $('draw-msg').classList.remove('warn'); $('draw-msg').innerHTML = 'Keep going… <b>your line is singing</b>. Lift your finger at Lanka.';
+  } else if (state.phase !== 'intro') { dragging = { x: e.clientX, az: cam.userAz }; }
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (drawing) {
+    const p = groundPoint(e); if (!p) return; const q = state.raw[state.raw.length - 1];
+    const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < 0.6) return;
+    state.raw.push(p); lastNoteAt += d;
+    if (lastNoteAt > 2.6) { lastNoteAt = 0; const midi = noteFor(Math.floor((p[0] - MAP.x0) / MW * 11)); song.pluck(midi, { vel: 0.13, pan: (p[0] / MW) * 1.6 }); state.notes.push({ at: state.raw.length - 1, midi }); }
+    ink.geometry.dispose(); ink.geometry = ribbon(state.raw, 0.6, 0.35);
+  } else if (dragging) { cam.userAz = dragging.az - (e.clientX - dragging.x) * 0.004; }
+});
+canvas.addEventListener('pointerup', () => { if (drawing) { drawing = false; finishDrawing(); } dragging = null; });
+canvas.addEventListener('wheel', (e) => { cam.userZoom = THREE.MathUtils.clamp(cam.userZoom * (1 + e.deltaY * 0.001), 0.5, 2.2); }, { passive: true });
+
+function finishDrawing() {
+  if (state.raw.length < 2) return;
+  let len = 0; for (let i = 1; i < state.raw.length; i++) len += Math.hypot(state.raw[i][0] - state.raw[i - 1][0], state.raw[i][1] - state.raw[i - 1][1]);
+  if (len < 24) { const m = $('draw-msg'); m.classList.add('warn'); m.innerHTML = 'That line is a little short. Draw a longer road, from the <b>north</b> of the map down toward <b>Lanka</b>.'; return; }
+  adoptPath(state.raw, state.notes);
+}
+function adoptPath(raw, notes) {
+  PATH = makePath(raw);
+  state.notes = notes.map((n) => { const p = raw[Math.min(raw.length - 1, n.at)]; return { s: nearestS(p[0], p[1])[1], midi: n.midi }; }).sort((a, b) => a.s - b.s);
+  ink.geometry.dispose(); ink.geometry = ribbon(PATH.pts, 0.5, 0.35);
+  placeWorld();
+  history.replaceState(null, '', '#p=' + encodePath(raw));
+  const v = stationsOnPath.length;
+  $('ready-msg').innerHTML = v === STATIONS.length ? `It passes <b>all nine places</b> of the story. The whole Ramayana will unfold.`
+    : v ? `It passes <b>${v} of the 9 places</b>: ${stationsOnPath.map((s) => s.name).join(', ')}. Those chapters will be told.`
+    : 'It passes none of the circled places, so the land will unfold without the story. Redraw through the circles to hear it.';
+  setPhase('ready'); hint('');
+}
+function encodePath(raw) {
+  const q = []; let last = null;
+  for (const p of raw) { if (last && Math.hypot(p[0] - last[0], p[1] - last[1]) < 1.6) continue; last = p; q.push(Math.round(p[0] * 4), Math.round(p[1] * 4)); }
+  return btoa(String.fromCharCode(...new Uint8Array(new Int16Array(q).buffer))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function decodePath(str) {
+  try { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); const b = new Int16Array(u.buffer), out = []; for (let i = 0; i + 1 < b.length; i += 2) out.push([b[i] / 4, b[i + 1] / 4]); return out.length > 3 ? out : null; } catch { return null; }
+}
+function notesFor(raw) { const n = []; let acc = 0; for (let i = 1; i < raw.length; i++) { acc += Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]); if (acc > 2.6) { acc = 0; n.push({ at: i, midi: noteFor(Math.floor((raw[i][0] - MAP.x0) / MW * 11)) }); } } return n; }
+
+function toIntro() { song.stopDrone(); resetAll(); setPhase('intro'); hint(''); history.replaceState(null, '', location.pathname); }
+function toDraw() {
+  resetAll(); setPhase('draw');
+  const m = $('draw-msg'); m.classList.remove('warn'); m.innerHTML = 'Press and drag. Start in the north at <b>Mithila</b> or <b>Ayodhya</b>, pass the glowing circles, and finish at <b>Lanka</b>, the island in the south.';
+  hint('Each circle is a chapter of the story');
+}
+function resetAll() { clearWorld(); PATH = null; ink.geometry.dispose(); ink.geometry = new THREE.BufferGeometry(); hideCaption(); moodK = 0; setMapView(); cam.userAz = 0; state.paused = false; }
+function watchEpic() { song.unlock(); resetAll(); const raw = epicRoute(); adoptPath(raw, notesFor(raw)); state.epic = true; begin(); }
+function begin() {
+  if (!PATH) return;
+  song.unlock(); song.startDrone();
+  Object.assign(state, { S: 0, pause: 0, noteIdx: 0, bloomR: 0, t: 0, leap: null, paused: false });
+  for (const st of STATIONS) st.seen = false;
+  cam.mode = 'follow'; cam.userAz = 0; cam.userZoom = 1;
+  walkers.forEach((w, i) => { if (!w.waiting) { w.h.group.visible = true; w.h.reset(0); w.h.set(1, 0.9 + i * 0.25); } });
+  buildChapters(); setPhase('journey'); syncButtons();
+  hint('Drag to look around · scroll to come closer');
+  setTimeout(() => { if (state.phase === 'journey') hint(''); }, 6000);
+}
+function homecoming() {   // the Pushpaka carries them home along the same road, lighting every lamp it passes
+  setPhase('return'); hideCaption(); hint('');
+  for (const w of walkers) w.h.set(0, Math.random() * 0.3);
+  const node = protos.pushpaka[0].clone();
+  ['rama', 'sita', 'lakshmana', 'hanuman'].forEach((id, i) => { const f = protos[id][0].clone(); f.scale.setScalar(0.62); f.position.set(-1.6 + i * 0.9, 0.85, (i % 2 ? 0.25 : -0.25)); f.rotation.y = Math.PI / 2 * 0; node.add(f); });
+  node.position.set(...posAt(PATH.len).slice(0, 1), 0, 0); const [x, z] = posAt(PATH.len); node.position.set(x, 0, z); world.add(node);
+  pushpaka = { node, t: 0 }; state.pushS = PATH.len; cam.mode = 'pushpaka'; cam.userAz = 0;
+  showCaption({ kanda: 'Yuddha Kanda', name: 'Pushpaka', dev: 'पुष्पक विमान', line: 'The flying chariot of flowers rises from Lanka and carries them home, over every place they passed.' });
+  setTimeout(() => { if (state.phase === 'return') hideCaption(); }, 5200);
+  song.bell(74, 0.1);
+}
+function finale() {
+  setPhase('lamps'); song.stopDrone(); state.bloomR = 0; state.endAt = state.t;
+  setMapView(); cam.want.dist *= 0.92;
+  showCaption(HOMECOMING);
+  [0, 4, 7, 9, 12, 16].forEach((d, i) => setTimeout(() => song.bell(62 + d, 0.1), 400 + i * 650));
+  // sky lanterns over the whole land
+  const r = rng(77);
+  for (let i = 0; i < 90; i++) { let x, z; do { x = MAP.x0 + 4 + r() * (MW - 8); z = MAP.z0 + 4 + r() * (MD - 8); } while (inSea(x, z)); const s = new THREE.Sprite(lanternMat); s.position.set(x, -2, z); s.scale.setScalar(1.6 + r() * 0.8); s.visible = false; fx.add(s); lanterns.push({ s, x, z, at: 1.5 + r() * 9, v: 1.2 + r() * 1.2, ph: r() * 6 }); }
+}
+
+// ---- the loop ----------------------------------------------------------------------------------------------------
+const clock = new THREE.Clock();
+function reveal(p, delay) { p.done = true; p.h.group.visible = true; p.h.set(1, delay); p.h.onStart = () => { if (Math.random() < 0.35) song.flap({ size: ['hills', 'rockhills', 'palace', 'ravana'].includes(p.kind) ? 0.8 : 0.4, distance: Math.hypot(p.x - cam.target.x, p.z - cam.target.z) * 0.3 }); }; }
+function readTime(c) { return (2.6 + c.line.length * 0.034) / Math.sqrt(state.speed); }
+function tick() {
+  fitView();
+  if (!vw) { requestAnimationFrame(tick); return; }
+  const dt = Math.min(0.05, clock.getDelta()); state.t += dt; const t = state.t;
+  const ph = state.phase, run = !state.paused;
+
+  if (ph === 'journey' && run) {
+    if (state.pause > 0) { state.pause -= dt; if (state.pause <= 0) hideCaption(); }
+    else state.S = Math.min(PATH.len, state.S + BASE_SPEED * state.speed * dt);
+    for (const st of stationsOnPath) if (!st.seen && state.S >= st.s) {
+      st.seen = true; showCaption(st); state.pause = readTime(st); song.bell(noteFor(st.note) - 12, 0.12);
+      if (st.id === 'kishkindha') { const h = walkers.find((w) => w.id === 'hanuman'); h.waiting = false; h.h.group.visible = true; h.h.set(1, 0.8); }
+      if (st.id === 'panchavati') { const s = walkers.find((w) => w.id === 'sita'); s.taken = true; setTimeout(() => s.h.set(0), 2600); if (goldenDeer) goldenDeer.run = 0.001; }
+      if (st.id === 'rameswaram') { const h = walkers.find((w) => w.id === 'hanuman'); if (!h.waiting) { state.leap = { w: h, t: 0 }; state.pause = Math.max(state.pause, 5.2); } }
+      if (st.id === 'lanka') { if (ravana) setTimeout(() => { ravana.h.set(0); song.flap({ size: 1 }); }, 2400); const s = walkers.find((w) => w.id === 'sita'); if (s.taken) { s.taken = false; setTimeout(() => s.h.set(1), 3200); } }
+    }
+    while (state.noteIdx < state.notes.length && state.notes[state.noteIdx].s <= state.S) { song.pluck(state.notes[state.noteIdx].midi, { vel: 0.1 }); state.noteIdx++; }
+    moodK = 0.92 * state.S / PATH.len;
+    if (state.S >= PATH.len && state.pause <= 0) homecoming();
+  }
+  if (ph === 'return' && run) {
+    pushpaka.t += dt;
+    const up = Math.min(1, pushpaka.t / 2.5), e = 1 - (1 - up) ** 3;
+    if (pushpaka.t > 1.6) state.pushS = Math.max(0, state.pushS - 15 * state.speed * dt * Math.min(1, (pushpaka.t - 1.6) / 2));
+    const [x, z] = posAt(state.pushS), [x2, z2] = posAt(state.pushS - 1);
+    const n = pushpaka.node; n.position.set(x, e * 7 + Math.sin(t * 1.4) * 0.25 - (state.pushS <= 0 ? Math.min(6.5, (pushpaka.t - pushpaka.landAt) * 3) : 0), z);
+    if (Math.hypot(x2 - x, z2 - z) > 1e-4) n.rotation.y += ((Math.atan2(x2 - x, z2 - z) - Math.PI / 2 - n.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 3);
+    n.rotation.z = Math.sin(t * 0.9) * 0.04;
+    for (const d of diyas) if (!d.want && Math.hypot(d.x - x, d.z - z) < 9) { d.want = 1; if (Math.random() < 0.3) song.pluck(noteFor(5 + Math.floor(Math.random() * 6)), { vel: 0.05 }); }
+    moodK = Math.min(1, moodK + dt * 0.05);
+    if (state.pushS <= 0 && !pushpaka.landAt) pushpaka.landAt = pushpaka.t;
+    if (pushpaka.landAt && pushpaka.t - pushpaka.landAt > 2.2) finale();
+  }
+  if (ph === 'lamps' || ph === 'end') {
+    state.bloomR += dt * 24; moodK = 1;
+    for (const d of diyas) d.want = 1;
+    for (const L of lanterns) { const k = t - state.endAt - L.at; if (k > 0) { L.s.visible = true; L.s.position.set(L.x + Math.sin(k * 0.5 + L.ph) * 0.8, -2 + k * L.v, L.z + Math.cos(k * 0.4 + L.ph) * 0.6); L.s.material.opacity = Math.max(0, 1 - Math.max(0, L.s.position.y - 26) / 14); } }
+    if (ph === 'lamps' && t - state.endAt > 8) { setPhase('end'); hideCaption(); }
+  }
+  applyMood(moodK);
+
+  // what blooms: near the walkers (or the Pushpaka), then everything from home outward at the end
+  const focus = ph === 'return' && pushpaka ? [pushpaka.node.position.x, pushpaka.node.position.z] : (PATH && ['journey', 'lamps', 'end'].includes(ph) ? posAt(ph === 'journey' ? state.S : 0) : null);
+  const near = (x, z, R) => focus && ((ph === 'journey' || ph === 'return') ? Math.hypot(x - focus[0], z - focus[1]) < R : Math.hypot(x - focus[0], z - focus[1]) < state.bloomR);
+  for (const d of drops) {
+    if (d.t < 0 && near(d.x, d.z, d.flow ? 15 : 17)) { d.t = 0; d.mesh.visible = true; d.delay = Math.random() * 0.4; }
+    if (d.t >= 0 && d.t < 1.4) {
+      d.t += dt; const u = THREE.MathUtils.clamp((d.t - d.delay) / 0.85, 0, 1), e = 1 - (1 - u) ** 3, bounce = Math.sin(u * Math.PI) * 0.15 * (1 - u);
+      d.mesh.position.y = d.y + (1 - e) * (d.flow ? 0.6 : 3.2) + bounce; d.mesh.rotation.set((1 - e) * 0.7 * d.spin, 0, (1 - e) * 0.5 * d.spin); d.mesh.visible = d.t > d.delay;
+    }
+  }
+  for (const p of pops) {
+    if (!p.done && near(p.x, p.z, p.station ? 15 : 13)) reveal(p, Math.random() * 0.45 + (p.station ? 0.3 : 0));
+    if (p.done) { if (p.swayK) p.h.sway = windSway(t, p.x, p.z, { amp: p.swayK * 1.6, heroHeight: 2.5 }); p.h.update(dt); }
+  }
+  if (goldenDeer && goldenDeer.run) { goldenDeer.run += dt; const g = goldenDeer.h.group; g.position.x += dt * 3.4; g.position.z -= dt * 1.5; g.position.y = Math.abs(Math.sin(goldenDeer.run * 7)) * 0.5; if (goldenDeer.run > 3.8) { goldenDeer.h.set(0); goldenDeer.run = 0; } }
+  for (const st of stones) {
+    if (st.t < 0 && ((ph === 'journey' && st.s < state.S + 3.5) || ph === 'lamps' || ph === 'end' || ph === 'return')) { st.t = 0; st.node.visible = true; if (Math.random() < 0.4) song.flap({ size: 0.25 }); }
+    if (st.t >= 0) { st.t += dt; const u = Math.min(1, st.t / 0.9), e = 1 - (1 - u) ** 3; st.node.position.y = -1.2 + e * 1.36 + Math.sin(t * 1.6 + st.s) * 0.03; }
+  }
+  for (const d of diyas) { d.lit += (d.want - d.lit) * Math.min(1, dt * 2.5); d.flame.material.opacity = d.lit * (0.85 + 0.15 * Math.sin(t * 9 + d.x * 3)); d.flame.visible = d.done && d.lit > 0.01; }
+  for (const s of ships) {
+    if (!s.shown && near(s.x, s.z0, 34)) { s.shown = true; s.node.visible = true; }
+    if (!s.shown) continue;
+    s.rise = Math.min(1, s.rise + dt * 0.6); s.x += s.dir * s.sp * dt; if (s.x < s.x0) s.dir = 1; if (s.x > s.x1) s.dir = -1;
+    s.node.position.set(s.x, -2.4 * (1 - s.rise) ** 2 + 0.05, s.z0 + Math.sin(t * 0.3 + s.z0) * 0.4);
+    s.node.rotation.set(Math.sin(t * 0.9 + s.z0) * 0.03, s.dir > 0 ? 0 : Math.PI, Math.sin(t * 0.7) * 0.04);
+  }
+  // birds by day, around whatever the camera looks at
+  const day = ph === 'journey' && moodK < 0.7;
+  for (const b of birds) {
+    b.node.visible = day; if (!day) continue;
+    b.a += dt * 0.22; const x = cam.target.x + Math.cos(b.a) * b.r, z = cam.target.z + Math.sin(b.a) * b.r * 0.7;
+    b.node.position.set(x, b.h + Math.sin(t * 0.8 + b.ph) * 0.4, z); b.node.rotation.y = -b.a - Math.PI;
+    const lay = b.node.children[0], fl = Math.sin(t * 9 + b.ph) * 0.6; lay.children[1].rotation.y = -fl; lay.children[2].rotation.y = fl;
+  }
+  // walkers: puppets facing the camera, mirrored to the way they walk; Hanuman's leap to Lanka and back
+  if (PATH && ['journey', 'return'].includes(ph)) {
+    const camRight = _v.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    for (const w of walkers) {
+      if (w.waiting) continue;
+      const S = Math.max(0, state.S - w.gap), [x, z] = posAt(S), [x2, z2] = posAt(S + 0.5), moving = ph === 'journey' && state.pause <= 0 && run && state.S < PATH.len;
+      let px = x, py = (isWater(x, z, 0.3) ? 0.18 : 0) + (moving ? Math.abs(Math.sin(S * 2.2)) * 0.12 : 0), pz = z;
+      if (state.leap && state.leap.w === w) {
+        const L = state.leap; if (run) L.t += dt; const lk = STATIONS.find((s) => s.id === 'lanka');
+        const u = L.t < 2 ? L.t / 2 : L.t < 3 ? 1 : Math.max(0, 1 - (L.t - 3) / 2), e = u * u * (3 - 2 * u);
+        px = x + (lk.x - x) * e; pz = z + (lk.z - z) * e; py += Math.sin(Math.PI * e) * 12;
+        if (L.t > 5) state.leap = null;
+      }
+      w.h.group.position.set(px, py, pz);
+      w.h.group.rotation.y = Math.atan2(camera.position.x - px, camera.position.z - pz);
+      const sgn = Math.sign((x2 - x) * camRight.x + (z2 - z) * camRight.z) || w.flip; w.flip += (sgn - w.flip) * Math.min(1, dt * 8);
+      w.node.scale.x = 1.35 * (Math.abs(w.flip) < 0.05 ? 0.05 : w.flip);
+      w.h.update(dt);
+    }
+    if (trail && ph === 'journey') { let n = PATH.s.findIndex((s) => s > state.S); if (n < 0) n = PATH.pts.length; if (n > 1 && n !== trail.userData.n) { trail.userData.n = n; trail.geometry.dispose(); trail.geometry = ribbon(PATH.pts.slice(0, n).filter(([x, z]) => !isWater(x, z, 0.2)), 1.3, 0.13); } }
+    updateChapters();
+  }
+  // the station rings pulse while you choose or draw
+  const showRings = ['intro', 'draw', 'ready'].includes(ph);
+  for (const s of rings) { s.visible = showRings; if (showRings) { const st = s.userData.st, on = PATH && st.onPath; s.scale.setScalar((on ? 8.5 : 7) * (1 + Math.sin(t * 2.4 + st.x) * 0.06)); s.material.opacity = on ? 1 : 0.7; } }
+  updateCamera(dt, t);
+  post.render(t);
+  requestAnimationFrame(tick);
+}
+
+// ---- buttons ------------------------------------------------------------------------------------------------------
+function syncButtons() {
+  $('btn-pause').textContent = state.paused ? '▶ Play' : '❚❚ Pause';
+  $('btn-view').textContent = cam.mode === 'map' ? 'Follow them' : 'Map view';
+  $('btn-speed').textContent = `Speed ${state.speed}×`;
+}
+$('c-watch').onclick = () => watchEpic();
+$('c-draw').onclick = () => { song.unlock(); toDraw(); };
+$('btn-clear').onclick = () => toDraw();
+$('btn-back').onclick = () => toIntro();
+$('btn-redraw').onclick = () => toDraw();
+$('btn-begin').onclick = () => begin();
+$('btn-again').onclick = () => watchEpic();
+$('btn-own').onclick = () => { song.unlock(); toDraw(); };
+$('btn-pause').onclick = () => { state.paused = !state.paused; syncButtons(); };
+$('btn-view').onclick = () => { if (cam.mode === 'map') cam.mode = 'follow'; else setMapView(); syncButtons(); };
+$('btn-speed').onclick = () => { state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 0.5 : 1; syncButtons(); };
+$('btn-sound').onclick = () => { song.unlock(); song.setMuted(!song.muted); $('btn-sound').classList.toggle('muted', song.muted); $('btn-sound').setAttribute('aria-label', song.muted ? 'Turn sound on' : 'Turn sound off'); };
+$$('.btn-share').forEach((b) => (b.onclick = async () => { const old = b.textContent; try { await navigator.clipboard.writeText(location.href); b.textContent = 'Link copied ✓'; } catch { b.textContent = 'Copy the address bar'; } setTimeout(() => (b.textContent = old), 2200); }));
+addEventListener('keydown', (e) => { if (e.key === ' ' && state.phase === 'journey') { e.preventDefault(); $('btn-pause').click(); } if (e.key === 'Escape' && ['draw', 'ready'].includes(state.phase)) toIntro(); });
+
+// ---- start ----------------------------------------------------------------------------------------------------------
+(async () => {
+  setPhase('loading'); requestAnimationFrame(tick);
+  flameMat = new THREE.SpriteMaterial({ map: glowTexture('flame'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(2.2, 1.6, 1.0) });
+  lanternMat = new THREE.SpriteMaterial({ map: glowTexture('lantern'), transparent: true, depthWrite: false, color: new THREE.Color(1.8, 1.5, 1.2) });
+  ringMat = new THREE.SpriteMaterial({ map: ringTexture(), transparent: true, depthWrite: false, depthTest: false });
+  await buildGround();
+  waterMat = paperMaterial({ map: waterTexture(), normalMap: paper.normalMap, normalScale: 0.4 });
+  sandMat = tileMat('#e3cf9c');
+  buildPatches(); buildRings();
+  const bar = $('loading').querySelector('i'), small = $('loading').querySelector('small');
+  await cutPaper((i, n) => { bar.style.width = `${(i / n) * 100}%`; small.textContent = `${i} / ${n} pieces`; });
+  setMapView();
+  const shared = location.hash.startsWith('#p=') ? decodePath(location.hash.slice(3)) : null;
+  if (shared) { toDraw(); adoptPath(shared, notesFor(shared)); $('ready-msg').innerHTML = 'Someone drew this road for you. ' + $('ready-msg').innerHTML; }
+  else setPhase('intro');
+  window.__setu = { stations: STATIONS, state, cam, get path() { return PATH; }, pops: () => pops.length, begin, watchEpic, skip: (s) => { state.S = s; } };
+})();
