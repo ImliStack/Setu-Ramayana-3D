@@ -9,6 +9,7 @@ import { RASAS, MAP, RIVERS, STATIONS, HOMECOMING, biome, isWater, riverAt, inSe
 import { KINDS, LANDMARKS, figure, bird, setPaper } from './pieces.js';
 import { Song, noteFor, RAGAS, ragaFor, setScale } from './audio.js';
 import { createKavad, KAVAD } from './kavad.js';
+import { Film, FILM_SIZES, filmSupported } from './film.js';
 import { STYLES, applyStyle, glowTargets, environmentFor, feltMaterial } from './styles.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,9 +29,11 @@ enableSoftShadows(lights.key, { softness: 0.22, maxPenumbra: 1.0 });
 const post = new PaperPost(renderer, scene, camera, { maxBlur: 11, focusBand: 0.3, ramp: 0.4, haze: '#e6cfa0', hazeStart: 60, hazeEnd: 220, hazeAmount: 0.2, aoRadius: 1.2 });
 const MW = MAP.x1 - MAP.x0, MD = MAP.z1 - MAP.z0;
 let vw = 0, vh = 0;
+let filmSize = null;   // while filming, the world renders at the film's own size
 function fitView() {   // a hidden pane reports 0 x 0: wait for a real size, and refit whenever it changes
-  const w = innerWidth, h = innerHeight; if (!w || !h || (w === vw && h === vh)) return; vw = w; vh = h;
-  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); post.setSize(w, h);
+  const w = filmSize ? filmSize[0] : innerWidth, h = filmSize ? filmSize[1] : innerHeight; if (!w || !h || (w === vw && h === vh)) return; vw = w; vh = h;
+  renderer.setSize(w, h, !filmSize); if (filmSize) { renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%'; }
+  camera.aspect = w / h; camera.updateProjectionMatrix(); post.setSize(w, h);
   if (cam.mode === 'map') cam.want.dist = mapDist();
 }
 
@@ -467,14 +470,14 @@ function begin() {
   setTimeout(() => { if (state.phase === 'journey') hint(''); }, 6000);
 }
 // ---- raga by the hour, rasa by the scene ----------------------------------------------------------------------------
-let ragaNow = null;
+let ragaNow = null, rasaNowKey = null;
 function setRaga(key) {
   if (key === ragaNow) return; ragaNow = key; setScale(key); song.setDrone(RAGAS[key].drone);
   const R = RAGAS[key], el = $('raga'); el.innerHTML = `<b>राग ${R.dev}</b>Raag ${R.name} · ${R.time}`; el.classList.remove('turn'); void el.offsetWidth; el.classList.add('turn');
 }
 const rasaC = new THREE.Color('#ffffff'); let rasaK = 0, rasaWant = 0, rasaDim = 0;
 function setRasa(key) {
-  const R = RASAS[key], el = $('caption').querySelector('.rasa');
+  const R = RASAS[key], el = $('caption').querySelector('.rasa'); rasaNowKey = R ? key : null;
   if (!R) { el.innerHTML = ''; rasaWant = 0; return; }
   rasaC.set(R.color); rasaWant = 1; rasaDim = R.dim || 0;
   el.innerHTML = `<i style="--c:${R.color}"></i>Rasa · ${R.name} <em>${R.dev}</em> · ${R.means}`;
@@ -717,6 +720,7 @@ function tick() {
   updateCamera(dt, t);
   if (kavad && kavad.group.visible) { kavad.renderViews(stationCam, aimStation); fitShadow(lights, cam.target); }
   post.render(t);
+  if (film && film.active) filmTick(t);
   requestAnimationFrame(tick);
 }
 
@@ -740,7 +744,7 @@ function pushable(el) {
   el.addEventListener('pointerdown', () => { song.unlock(); song.tick(); });
 }
 const label = (el, html) => { (el.querySelector('.p-front') || el).innerHTML = html; };
-$$('.btn, .choice, .craft, .icon-btn').forEach(pushable);
+$$('.btn, .choice, .craft, .icon-btn, .opt').forEach(pushable);
 
 // ---- the wool world's own decorations: felt stars over the cloth, fairy lights on the houses ------------------------
 let stars = null; const bulbMats = [];
@@ -804,6 +808,67 @@ async function setStyle(name, { save = true } = {}) {
 }
 $$('.craft').forEach((b) => (b.onclick = () => setStyle(b.dataset.style)));
 $('btn-style').onclick = () => { const k = Object.keys(STYLES); setStyle(k[(k.indexOf(state.style) + 1) % k.length]); };
+
+// ---- make a film: play the story and record it, captions drawn in -------------------------------------------------
+let film = null, filmInfo = null;
+const filmOpts = { format: 'landscape', story: 'walk', pace: 'short' };
+$$('.optrow').forEach((row) => row.querySelectorAll('.opt').forEach((b) => (b.onclick = () => {
+  filmOpts[row.dataset.key] = b.dataset.v; row.querySelectorAll('.opt').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+})));
+function openFilmSheet() {
+  if (!filmSupported()) { toast('This browser cannot record video. Try Chrome, Edge or Safari on a computer.'); return; }
+  state.paused = true; syncButtons(); $('filmsheet').classList.add('open');
+}
+function closeFilmSheet() { $('filmsheet').classList.remove('open'); }
+function toast(html, ms = 6000) { const el = $('toast'); el.innerHTML = html; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), ms); }
+function filmOverlay() {
+  const el = $('caption'), K = state.kav;
+  let caption = null;
+  if (state.phase === 'kavad' && K && K.i >= 0 && K.i < stationsOnPath.length) {
+    if (filmInfo.format === 'reel') { const st = stationsOnPath[K.i]; caption = { kanda: st.kanda, dev: st.dev, name: st.name, line: st.events[K.beat], rasa: RASAS[st.rasas[K.beat]] }; }
+  } else if (el.classList.contains('show')) {
+    caption = { kanda: el.querySelector('.kanda').textContent.split('·')[0].trim(), dev: el.querySelector('.dev').textContent, name: el.querySelector('h2').textContent, line: el.querySelector('p').textContent, rasa: rasaNowKey ? RASAS[rasaNowKey] : null };
+  }
+  const R = ragaNow && RAGAS[ragaNow];
+  return {
+    caption,
+    chapters: ['journey', 'return', 'kavad'].includes(state.phase) ? stationsOnPath.map((s) => ({ name: s.name, seen: s.seen })) : null,
+    raga: R && ['journey', 'return', 'kavad', 'lamps'].includes(state.phase) ? { dev: `राग ${R.dev}`, text: `Raag ${R.name} · ${R.time}` } : null,
+    title: { eyebrow: `A pop-up Ramayana · ${STYLES[state.style].note}`, text: filmInfo.story === 'kavad' ? 'The Kavad of the Ramayana' : `Setu · the Ramayana in ${STYLES[state.style].name.toLowerCase()}`, sub: 'सेतु · रामायण' },
+  };
+}
+function startFilm() {
+  if (!ready) { toast('Still cutting the paper. Try again in a moment.'); return; }
+  closeFilmSheet(); song.unlock();
+  film ||= new Film({ source: renderer.domElement, audio: song });
+  filmSize = FILM_SIZES[filmOpts.format]; renderer.setPixelRatio(1); vw = 0; fitView();
+  document.body.classList.add('filming');
+  if (filmOpts.story === 'kavad') openKavad(); else watchEpic();
+  state.speed = filmOpts.pace === 'short' ? 3 : 1.5; state.paused = false; syncButtons();
+  filmInfo = { ...filmOpts, ending: 0, t0: state.t };
+  film.start({ format: filmOpts.format, name: `setu-ramayana-${filmOpts.story}-${filmOpts.format}` });
+}
+function filmTick(t) {
+  film.frame(filmOverlay());
+  const sec = Math.floor((performance.now() - film.t0) / 1000); $('rec').querySelector('span').textContent = `REC ${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+  if (state.phase === 'end') { filmInfo.ending ||= t; if (t - filmInfo.ending > 2.5) finishFilm(true); }
+}
+async function finishFilm(save) {
+  if (!film || !film.active) return;
+  const r = await film.stop(save);
+  filmSize = null; renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); vw = 0; fitView();
+  document.body.classList.remove('filming'); state.speed = 1; syncButtons();
+  if (!r) return;
+  window.__setu.lastFilm = { bytes: r.blob.size, type: r.blob.type, seconds: Math.round(r.seconds) };
+  if (!window.__setuNoDownload) { const a = document.createElement('a'); a.href = r.url; a.download = r.filename; document.body.appendChild(a); a.click(); a.remove(); }
+  toast(`Your film is saved: <b>${r.filename}</b> (${(r.blob.size / 1e6).toFixed(1)} MB). <a href="${r.url}" download="${r.filename}">Save it again</a>`, 12000);
+}
+$('c-film').onclick = () => openFilmSheet();
+$('btn-film').onclick = () => openFilmSheet();
+$('btn-film-end').onclick = () => openFilmSheet();
+$('btn-film-cancel').onclick = () => { closeFilmSheet(); };
+$('btn-rec').onclick = () => startFilm();
+$('btn-rec-stop').onclick = () => finishFilm(true);
 
 // ---- buttons ------------------------------------------------------------------------------------------------------
 function syncButtons() {
@@ -894,5 +959,5 @@ addEventListener('keydown', (e) => { if (['journey', 'kavad'].includes(state.pha
   ready = true; $('intro').classList.remove('waiting'); $('intro').classList.add('is-ready');
   if (shared) { toDraw(); adoptPath(shared, notesFor(shared)); $('ready-msg').innerHTML = 'Someone drew this road for you. ' + $('ready-msg').innerHTML; }
   if (queued) { const f = queued; queued = null; f(); }
-  window.__setu = { stations: STATIONS, state, cam, get path() { return PATH; }, pops: () => pops.length, begin, watchEpic, skip: (s) => { state.S = s; } };
+  window.__setu = { film: () => film, finishFilm, filmOpts, startFilm, stations: STATIONS, state, cam, get path() { return PATH; }, pops: () => pops.length, begin, watchEpic, skip: (s) => { state.S = s; } };
 })();

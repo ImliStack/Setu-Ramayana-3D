@@ -20,7 +20,7 @@ No install, no build step.
 
 **[▶ Open the live app](https://setu-ramayana-3d.imlistack.workers.dev)**
 
-[The idea](#-the-idea) · [Features](#-features) · [Kavad mode](#-kavad-mode) · [Rasa & raga](#-rasa-and-raga) · [The story](#-the-story) · [Crafts](#-four-crafts) · [Quick start](#-quick-start) · [How it works](#-how-it-works) · [Roadmap](#-roadmap)
+[The idea](#-the-idea) · [Features](#-features) · [Kavad mode](#-kavad-mode) · [Rasa & raga](#-rasa-and-raga) · [Make a film](#-make-a-film) · [The story](#-the-story) · [Crafts](#-four-crafts) · [Quick start](#-quick-start) · [How it works](#-how-it-works) · [Roadmap](#-roadmap)
 
 <br />
 
@@ -150,6 +150,25 @@ Your drawn melody, the station bells and every scene's phrase play in the raga o
 
 The rasa tints the light toward its colour (rose for love, blue for compassion, red for fury, saffron for courage), deepens the shadows for the sorrowful ones, plays a short phrase in its mood (karuna falls slowly, veera climbs, raudra strikes), and is named on the caption and on the Kavad's page.
 
+## ✦ Make a film
+
+<p align="center"><img src="docs/screenshots/film-reel.jpg" alt="A recorded Reel frame: chapter dots, the title card, the Mithila caption with its rasa, the raga at the bottom, the Setu mark" width="320" /></p>
+
+**🎬 Make a film** (on the welcome card, in the journey controls and on the end card) records the story as a video you can share, straight from the browser, nothing to install:
+
+| Choice | Options |
+|---|---|
+| Format | **Landscape 16:9** (1920×1080) or **Reel 9:16** (1080×1920) |
+| Story | **The walk** or **the Kavad** |
+| Length | **Short**, about 2 minutes (3× pace) or **Full**, about 4 minutes |
+
+- The world renders at the film's own size while it records (the page shows it letterboxed), so a Reel is a real vertical frame, not a crop.
+- Every frame is composited with the story drawn in: a title card, the chapter dots, the caption card with its Kanda, Devanagari, scene and rasa, the raga of the hour, and a small Setu mark. The film reads without the page around it.
+- The music is recorded with it: the raga, the drone, every scene's phrase and the bells.
+- It saves as **MP4** where the browser can (Chrome, Edge, Safari), WebM otherwise, named like `setu-ramayana-walk-reel.mp4`.
+
+It records in real time, so keep the tab open and in front. The approach follows [mg-styles-15](https://github.com/Vincentwei1021/mg-styles-15) and [HyperFrames](https://github.com/heygen-com/hyperframes) (pages that are films), done in the browser with `canvas.captureStream()` and `MediaRecorder`.
+
 ## ✦ The story
 
 | Kanda | Place | Scenes |
@@ -219,6 +238,7 @@ src/main.js         renderer and lens, the map, patches and rivers, the world al
                     camera, drawing, story beats and their animations, Pushpaka, lanterns, hover, crafts
 src/world.js        the map: rivers, coast, Lanka, the ten places and their scenes, land types, the pencil print
 src/pieces.js       every piece: trees, animals, houses, temples, figures, ships, Pushpaka, Jatayu, Ravana
+src/film.js         make a film: film-size rendering, the story drawn into each frame, MediaRecorder with the music
 src/kavad.js        Kavad mode: the painted box, crest, door pairs on hinges, live windows, story pages, the shrine
 src/styles.js       the four crafts: procedural textures, material variants, rounded geometry, wool shells
 src/audio.js        ragas by the hour, rasa phrases, harp, tanpura drone, bells, paper flaps and button ticks
@@ -243,7 +263,8 @@ docs/               logo and screenshots
 - [ ] Narration: an optional voice reading each scene (Hindi and English), and subtitles in more Indian languages
 - [ ] Felt stars and fairy lights on the wool cloth; terracotta (Bankura) and Kalamkari as more crafts
 - [ ] A shell-texture fuzz for the wool ground tiles' edges, and clay patches as raised slabs
-- [ ] Record your journey: export the walk as an MP4 or a Reel, with your song as the soundtrack
+- [x] **Make a film**: the walk or the Kavad as an MP4, landscape or Reel, with its music
+- [ ] Deterministic offline render (fixed clock, frame by frame) for 4K films via the papercraft kit's `capture.py`
 - [ ] Multiplayer paths: two people draw, and two journeys meet at the Setu
 - [ ] Mobile performance mode (fewer shadows, lighter crafts) and a reduced-motion journey
 - [ ] A printable map: download the inked map, and the pieces as cut-out sheets to make at home

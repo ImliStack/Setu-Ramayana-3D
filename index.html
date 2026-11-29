@@ -59,6 +59,7 @@
     <button class="craft" data-style="wood" role="radio"><i style="--a:#e8b43a;--b:#b8302a"></i>Wood</button>
   </div>
   <div class="prep" aria-hidden="true"><i id="intro-progress"></i><span>cutting the paper…</span></div>
+  <button id="c-film" class="btn ghost film-link">🎬 Make a film of the story</button>
   <ol class="steps"><li><i>1</i>Choose</li><li><i>2</i>Watch or draw</li><li><i>3</i>The world unfolds</li></ol>
 </section>
 
@@ -88,6 +89,7 @@
   <button id="btn-speed" class="btn">Speed 1×</button>
   <button id="btn-names" class="btn" aria-pressed="true" title="Show names on hover (N)"></button>
   <button id="btn-style" class="btn">Made of paper</button>
+  <button id="btn-film" class="btn" title="Record the journey as a film">🎬<span class="lbl">Film</span></button>
 </nav>
 
 <aside id="caption" aria-live="polite">
@@ -104,9 +106,20 @@
   <p class="eyebrow">Uttara Kanda · the story is complete</p>
   <h3>Shubh Deepavali</h3>
   <p>Every lamp along the way is lit. Walk it again, or draw a new road and let the story follow it.</p>
-  <div class="row"><button id="btn-again" class="btn primary">Watch again</button><button id="btn-kavad-again" class="btn">Open the Kavad</button><button id="btn-own" class="btn">Draw your own</button><button class="btn ghost btn-share">Copy link</button></div>
+  <div class="row"><button id="btn-again" class="btn primary">Watch again</button><button id="btn-kavad-again" class="btn">Open the Kavad</button><button id="btn-film-end" class="btn">🎬 Make a film</button><button id="btn-own" class="btn">Draw your own</button><button class="btn ghost btn-share">Copy link</button></div>
 </section>
 
+<section id="filmsheet" class="sheet panel small" role="dialog" aria-labelledby="film-title">
+  <p class="eyebrow">Make a film</p>
+  <h3 id="film-title">Film the journey</h3>
+  <p>The story plays from the start and records with its music, its captions drawn in, ready to share. Keep this tab open and in front while it records.</p>
+  <div class="optrow" data-key="format"><span>Format</span><button class="opt" data-v="landscape" aria-checked="true">Landscape 16:9</button><button class="opt" data-v="reel" aria-checked="false">Reel 9:16</button></div>
+  <div class="optrow" data-key="story"><span>Story</span><button class="opt" data-v="walk" aria-checked="true">The walk</button><button class="opt" data-v="kavad" aria-checked="false">The Kavad</button></div>
+  <div class="optrow" data-key="pace"><span>Length</span><button class="opt" data-v="short" aria-checked="true">Short · ~2 min</button><button class="opt" data-v="full" aria-checked="false">Full · ~4 min</button></div>
+  <div class="row"><button id="btn-rec" class="btn primary">● Start recording</button><button id="btn-film-cancel" class="btn ghost">Cancel</button></div>
+</section>
+<div id="rec" role="status"><i></i><span>REC 00:00</span><button id="btn-rec-stop" class="btn">Stop and save</button></div>
+<div id="toast" class="sheet" role="status"></div>
 <div id="hint" aria-live="polite"></div>
 <div id="tag" role="tooltip"></div>
 <div id="loading" class="sheet"><p>Cutting the paper</p><div class="bar"><i></i></div><small>0 / 0</small></div>

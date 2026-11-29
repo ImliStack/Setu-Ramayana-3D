@@ -221,3 +221,27 @@ body:is([data-phase="journey"], [data-phase="return"], [data-phase="kavad"], [da
 @keyframes ragaTurn { 0% { transform: rotateX(90deg); opacity: 0; } 100% { transform: none; } }
 @media (max-width: 720px) { #raga { bottom: 86px; font-size: 12.5px; } }
 body[data-phase="draw"] #raga { bottom: auto; top: 22px; }
+
+/* ---- making a film ---- */
+.film-link { margin: 12px auto 0; display: block !important; }
+.film-link > .p-front { font-size: 15px; }
+#filmsheet { left: 50%; top: 50%; translate: -50% -50%; z-index: 8; transform-origin: 50% 0; transform: perspective(900px) rotateX(-92deg); opacity: 0; visibility: hidden; transition: transform .7s var(--ease-paper), opacity .3s, visibility 0s .7s; }
+#filmsheet.open { transform: perspective(900px) rotateX(0); opacity: 1; visibility: visible; transition: transform .8s var(--ease-paper), opacity .25s, visibility 0s; }
+#filmsheet h3 { margin: 0 0 6px; font: 700 25px/1.1 'Cormorant Garamond', serif; }
+#filmsheet > p { margin: 0 0 14px; font-size: 16px; line-height: 1.4; color: var(--ink-2); }
+.optrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
+.optrow > span { width: 62px; font: 600 12px 'Cormorant Garamond', serif; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-2); }
+.opt.push > .p-front, .opt.push > .p-edge, .opt.push > .p-shadow { border-radius: 99px; }
+.opt.push > .p-front { padding: 6px 13px; font: 600 15px 'Cormorant Garamond', serif; letter-spacing: .03em; transform: translateY(-3px); }
+.opt.push[aria-checked="true"] > .p-front { background: var(--ink); color: var(--core); box-shadow: none; transform: translateY(-1.5px); }
+.opt.push[aria-checked="true"] > .p-edge { background: #1e120a; }
+#rec { position: fixed; top: 16px; left: 50%; translate: -50% 0; z-index: 9; display: none; align-items: center; gap: 12px; padding: 8px 10px 10px 16px; border-radius: 99px; background: rgba(20,10,6,.82); color: #fff4de; font: 600 15px 'Cormorant Garamond', serif; letter-spacing: .12em; }
+#rec i { width: 11px; height: 11px; border-radius: 50%; background: #e5452c; animation: recBlink 1.2s infinite; }
+@keyframes recBlink { 50% { opacity: .25; } }
+body.filming #rec { display: flex; }
+body.filming :is(.brand, #btn-sound, #playbar, #chapters, #caption, #raga, #hint, #endcard, #drawbar, #intro, #tag, #filmsheet) { visibility: hidden !important; }
+body.filming { background: #000; }
+body.filming #stage canvas { object-fit: contain; background: #000; }
+#toast { left: 50%; bottom: 24px; translate: -50% 0; z-index: 9; padding: 14px 18px; font-size: 16px; max-width: 92vw; transform: translateY(160%); visibility: hidden; transition: transform .6s var(--ease-paper), visibility 0s .6s; }
+#toast.show { transform: none; visibility: visible; transition: transform .6s var(--ease-paper), visibility 0s; }
+#toast a { color: var(--verm); font-weight: 700; }
