@@ -130,11 +130,11 @@ async function cutPaper(onProgress) {
   jobs.push(() => { protos.bird = [bird(1)]; });
   const t0 = performance.now();
   const yieldNow = () => new Promise((r) => { const ch = new MessageChannel(); ch.port1.onmessage = () => r(); ch.port2.postMessage(0); });   // not throttled in background tabs, unlike setTimeout
-  for (let i = 0; i < jobs.length; i++) { jobs[i](); onProgress(i + 1, jobs.length); await yieldNow(); }
+  for (let i = 0; i < jobs.length; i++) { try { jobs[i](); } catch (e) { console.warn('Setu: a piece could not be cut and was left out', e); } onProgress(i + 1, jobs.length); await yieldNow(); }
   console.info(`Setu: cut ${jobs.length} pieces in ${Math.round(performance.now() - t0)} ms`);
   for (const k in protos) for (const p of protos[k]) p.traverse((o) => { if (o.isMesh) { o.castShadow = k !== 'bird'; o.receiveShadow = true; for (const m of [].concat(o.material)) if (m.emissiveMap) glowMats.add(m); } });
 }
-const pick = (k, r) => { const a = protos[k]; return a[Math.floor(r() * a.length)].clone(); };
+const pick = (k, r) => { const a = protos[k] && protos[k].length ? protos[k] : protos.bush; return a[Math.floor(r() * a.length)].clone(); };
 
 // ---- glow sprites: a diya's flame, a sky lantern ------------------------------------------------------------------
 function glowTexture(kind) {
@@ -1082,6 +1082,14 @@ $$('.btn-share').forEach((b) => (b.onclick = async () => { const f = b.querySele
 addEventListener('keydown', (e) => { if (['journey', 'kavad'].includes(state.phase)) { if (e.key === 'ArrowRight') nextScene(); if (e.key === 'ArrowLeft') prevScene(); } if (e.key === 'n' || e.key === 'N') $('btn-names').click(); if (e.key === ' ' && ['journey', 'kavad'].includes(state.phase)) { e.preventDefault(); $('btn-pause').click(); } if (e.key === 'Escape' && ['draw', 'ready'].includes(state.phase)) toIntro(); });
 
 // ---- start ----------------------------------------------------------------------------------------------------------
+function loadFailed(err) {
+  console.error('Setu could not start', err);
+  const card = $('loading'); setPhase('loading');
+  card.innerHTML = `<p>The paper tore while cutting.</p><small>This usually means the browser kept an old copy of one file after an update.</small><button class="btn primary" id="btn-reload" style="margin-top:14px">Reload Setu</button>`;
+  const b = $('btn-reload'); pushable(b); b.onclick = () => { location.replace(location.pathname + '?fresh=' + Date.now() + location.hash); };
+  $('intro').classList.remove('waiting'); const pr = $('intro').querySelector('.prep span'); if (pr) pr.textContent = 'the paper tore. Reload to try again.';
+}
+window.addEventListener('unhandledrejection', (e) => { if (!ready) loadFailed(e.reason); });
 (async () => {
   setPhase('loading'); requestAnimationFrame(tick);
   flameMat = new THREE.SpriteMaterial({ map: glowTexture('flame'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(2.2, 1.6, 1.0) });

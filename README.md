@@ -291,7 +291,14 @@ three.js r187 loads from jsDelivr through the page's import map; fonts from Goog
 | `/?style=wool` (`paper`, `wool`, `clay`, `wood`) | Opens in that craft |
 | `/#p=…` | Opens a shared path, ready to begin |
 
-Deploy to Cloudflare Workers (static assets, Node 22): `npx wrangler deploy`. `wrangler.jsonc` serves the folder; `.assetsignore` keeps docs and git out of the upload.
+Deploy to Cloudflare Workers (static assets, Node 22):
+
+```bash
+python3 tools/stamp.py      # version every module URL (?v=<content hash>) so browsers never mix old and new files
+npx wrangler deploy
+```
+
+`wrangler.jsonc` serves the folder; `.assetsignore` keeps the docs, demo film and git out of the upload. Run `tools/stamp.py` after every code change you ship: it rewrites the import map in `index.html` so each `./src` and `./lib` module, the stylesheet and the entry script carry the code's hash.
 
 ## ✦ How it works
 
@@ -308,6 +315,7 @@ src/styles.js       the four crafts: procedural textures, material variants, rou
 src/life.js         the living world: regional weather, flyers, mist, cloud shadows, critters, chimney smoke, bursts
 src/audio.js        ragas by the hour, rasa phrases, harp, tanpura drone, bells, paper flaps and button ticks
 tools/serve.py      a no-cache static server for local work
+tools/stamp.py      versions every module URL in index.html before a deploy
 lib/                the papercraft kit (MIT, xikhar/papercraft): paper, cards, hinges, springs, lens, sound
 docs/               logo and screenshots
 ```
