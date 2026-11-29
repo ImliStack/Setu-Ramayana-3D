@@ -53,6 +53,22 @@ export const inSea = (x, z) => z > shoreZ(x) && !inLanka(x, z);
 export const isWater = (x, z, pad = 0) => inSea(x, z) || !!riverAt(x, z, pad);
 
 // ---- the stations of the epic, in story order -------------------------------------------------------------------
+// The navarasa of the Natya Shastra (bibhatsa, disgust, has no scene here): what each scene feels like.
+export const RASAS = {
+  shringara: { name: 'Shringara', dev: 'शृंगार', means: 'love', color: '#ff8fb1' },
+  hasya: { name: 'Hasya', dev: 'हास्य', means: 'joy', color: '#ffd25a' },
+  karuna: { name: 'Karuna', dev: 'करुण', means: 'compassion', color: '#6f93c8', dim: 0.1 },
+  raudra: { name: 'Raudra', dev: 'रौद्र', means: 'fury', color: '#e5452c', dim: 0.06 },
+  veera: { name: 'Veera', dev: 'वीर', means: 'courage', color: '#ff9a2e' },
+  bhayanaka: { name: 'Bhayanaka', dev: 'भयानक', means: 'fear', color: '#5a5aa0', dim: 0.12 },
+  adbhuta: { name: 'Adbhuta', dev: 'अद्भुत', means: 'wonder', color: '#8fe0ff' },
+  shanta: { name: 'Shanta', dev: 'शान्त', means: 'peace', color: '#f2ecff' },
+};
+const RASA_OF = {
+  mithila: ['adbhuta', 'veera', 'shringara', 'raudra'], ayodhya: ['raudra', 'karuna'], ganga: ['shanta'], chitrakoot: ['karuna', 'shanta'],
+  panchavati: ['raudra', 'bhayanaka'], jatayu: ['karuna'], pampa: ['adbhuta', 'shanta'], kishkindha: ['hasya', 'veera', 'adbhuta'],
+  rameswaram: ['adbhuta', 'raudra', 'shanta', 'veera'], lanka: ['veera', 'adbhuta', 'shanta'],
+};
 export const STATIONS = [
   { id: 'mithila', x: 16, z: -36, kanda: 'Bala Kanda', name: 'Mithila', dev: 'मिथिला', note: 7, events: [
     'In Ayodhya, King Dasharatha’s four sons are born: Rama, Lakshmana, Bharata and Shatrughna.',
@@ -89,8 +105,8 @@ export const STATIONS = [
     'Hanuman flies to the Himalaya. He cannot tell which herb is Sanjeevani, so he brings back the whole mountain, and Lakshmana lives.',
     'Rama’s arrow finds Ravana’s heart, and Ravana falls. Vibhishana is crowned in Lanka, and Sita is free.'] },
 ];
-for (const s of STATIONS) s.line = s.events[0];
-export const HOMECOMING = { kanda: 'Uttara Kanda', name: 'Deepavali', dev: 'दीपावली', line: 'The Pushpaka carries them home. Bharata has kept the sandals on the throne all fourteen years. Rama is crowned in Ayodhya, and every lamp in the kingdom is lit.' };
+for (const s of STATIONS) { s.line = s.events[0]; s.rasas = RASA_OF[s.id]; }
+export const HOMECOMING = { rasa: 'hasya', kanda: 'Uttara Kanda', name: 'Deepavali', dev: 'दीपावली', line: 'The Pushpaka carries them home. Bharata has kept the sandals on the throne all fourteen years. Rama is crowned in Ayodhya, and every lamp in the kingdom is lit.' };
 
 // ---- land: which ground is where ---------------------------------------------------------------------------------
 const wob = (x, z) => 2.4 * Math.sin(x * 0.11 + z * 0.07) + 1.6 * Math.sin(z * 0.19 - x * 0.05 + 1.3);

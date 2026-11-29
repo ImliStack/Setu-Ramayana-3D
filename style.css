@@ -208,3 +208,16 @@ body:not([data-phase="loading"]) #loading { opacity: 0; transform: scale(.96) ro
 /* Kavad: the story is on the doors, so the floating caption only speaks at the shrine */
 body[data-phase="kavad"][data-kpage="1"] #caption { opacity: 0; pointer-events: none; }
 .choices { gap: 10px; }
+
+/* ---- rasa chip on the caption, the raga playing now ---- */
+#caption .rasa { margin-top: 12px; display: flex; align-items: center; gap: 8px; font: 600 12.5px 'Cormorant Garamond', serif; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); }
+#caption .rasa:empty { display: none; }
+#caption .rasa i { width: 13px; height: 13px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1.5px rgba(59,36,22,.5), 0 0 12px var(--c); }
+#caption .rasa em { font: 400 15px Kalam, serif; letter-spacing: 0; text-transform: none; color: var(--verm); font-style: normal; }
+#raga { position: fixed; bottom: 96px; left: 50%; translate: -50% 0; z-index: 3; pointer-events: none; font: italic 500 14px 'Cormorant Garamond', serif; letter-spacing: .06em; color: rgba(255,244,222,.9); text-shadow: 0 1px 3px rgba(20,10,4,.85); opacity: 0; transition: opacity .8s; white-space: nowrap; }
+#raga b { font: 400 16px Kalam, serif; color: #ffd88a; margin-right: 6px; }
+body:is([data-phase="journey"], [data-phase="return"], [data-phase="kavad"], [data-phase="draw"]) #raga { opacity: .95; }
+#raga.turn { animation: ragaTurn 1.4s var(--ease-paper); }
+@keyframes ragaTurn { 0% { transform: rotateX(90deg); opacity: 0; } 100% { transform: none; } }
+@media (max-width: 720px) { #raga { bottom: 86px; font-size: 12.5px; } }
+body[data-phase="draw"] #raga { bottom: auto; top: 22px; }

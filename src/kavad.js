@@ -3,6 +3,7 @@
 // window into the pop-up world at that place and the right door is the painted page that tells its scenes. Opened
 // doors fold back against the sides, as Kavad panels do; the innermost shrine holds Rama, Sita and Lakshmana.
 import * as THREE from 'three';
+import { RASAS } from './world.js';
 
 export const KAVAD = { W: 9, H: 11, D: 4.2, base: 0.9 };
 const PAL = [['#c8402a', '#e2a531'], ['#2f6f6a', '#f0c27a'], ['#2e4a7a', '#e2a531'], ['#7a2e22', '#f0c27a'], ['#4f7a3a', '#f3e6c8'], ['#a8342a', '#f3e6c8']];
@@ -130,6 +131,8 @@ export function createKavad({ scene, renderer, position = new THREE.Vector3(0, 0
     g.strokeStyle = '#c8402a'; g.lineWidth = 3; g.beginPath(); g.moveTo(w * 0.3, h * 0.3); g.lineTo(w * 0.7, h * 0.3); g.stroke();
     g.fillStyle = '#3b2416'; g.font = `italic 500 ${Math.round(w * 0.072)}px "Cormorant Garamond", serif`;
     wrapText(g, st.events[beat], w / 2, h * 0.38, w * 0.76, w * 0.088);
+    const R = st.rasas && RASAS[st.rasas[beat]];
+    if (R) { g.fillStyle = R.color; g.beginPath(); g.arc(w * 0.27, h * 0.835 - w * 0.016, w * 0.028, 0, 7); g.fill(); g.strokeStyle = '#3b2416'; g.lineWidth = 1.5; g.stroke(); g.fillStyle = '#6a4a32'; g.font = `600 ${Math.round(w * 0.048)}px "Cormorant Garamond", serif`; g.fillText(`${R.name} · ${R.dev} · ${R.means}`, w * 0.54, h * 0.835); }
     g.fillStyle = '#6a4a32'; g.font = `600 ${Math.round(w * 0.05)}px "Cormorant Garamond", serif`; g.fillText(`${beat + 1} / ${st.events.length}`, w / 2, h * 0.9);
     pair.page.t.needsUpdate = true;
   }

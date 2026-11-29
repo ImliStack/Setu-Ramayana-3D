@@ -5,9 +5,9 @@ import * as THREE from 'three';
 import { rng } from '../lib/paperkit-2d.js';
 import { paperTextures, paperMaterial, paperLights, enableSoftShadows, fitShadow, PaperPost, hinge } from '../lib/paperkit-3d.js';
 import { windSway } from '../lib/paper-motion.js';
-import { MAP, RIVERS, STATIONS, HOMECOMING, biome, isWater, riverAt, inSea, epicRoute, sketchPrint, BIOME_NAMES } from './world.js';
+import { RASAS, MAP, RIVERS, STATIONS, HOMECOMING, biome, isWater, riverAt, inSea, epicRoute, sketchPrint, BIOME_NAMES } from './world.js';
 import { KINDS, LANDMARKS, figure, bird, setPaper } from './pieces.js';
-import { Song, noteFor } from './audio.js';
+import { Song, noteFor, RAGAS, ragaFor, setScale } from './audio.js';
 import { createKavad, KAVAD } from './kavad.js';
 import { STYLES, applyStyle, glowTargets, environmentFor, feltMaterial } from './styles.js';
 
@@ -310,6 +310,10 @@ function applyMood(k) {
   _v.set(...A.dir.map((v, j) => v + (B.dir[j] - v) * u)).normalize().multiplyScalar(80); lights.key.position.copy(lights.key.target.position).add(_v);
   scene.background.copy(lerpC(STYLES[state.style].bg, '#10142c', THREE.MathUtils.smoothstep(k, 0.7, 1.0)));
   const o = post.o; o.exposure = (A.exp + (B.exp - A.exp) * u) * STYLES[state.style].exposure; o.haze = '#' + lerpC(A.haze, B.haze, u).getHexString(); o.shadowTint = '#' + lerpC(A.shadow, B.shadow, u).getHexString(); o.vignette = A.vig + (B.vig - A.vig) * u; o.aoTint = o.shadowTint;
+  if (rasaK > 0.001) {   // the scene's rasa tints the key and fill, and deepens the corners for the sorrowful ones
+    lights.key.color.lerp(rasaC, 0.32 * rasaK); lights.fill.color.lerp(rasaC, 0.28 * rasaK);
+    o.vignette += rasaDim * rasaK;
+  }
   post.apply();
   const night = THREE.MathUtils.smoothstep(k, 0.72, 1.0);
   for (const m of glowMats) for (const v of glowTargets(m)) v.emissiveIntensity = 0.25 + night * 2.2;
@@ -386,7 +390,7 @@ canvas.addEventListener('pointermove', (e) => {
     const p = groundPoint(e); if (!p) return; const q = state.raw[state.raw.length - 1];
     const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < 0.6) return;
     state.raw.push(p); lastNoteAt += d;
-    if (lastNoteAt > 2.6) { lastNoteAt = 0; const midi = noteFor(Math.floor((p[0] - MAP.x0) / MW * 11)); song.pluck(midi, { vel: 0.13, pan: (p[0] / MW) * 1.6 }); state.notes.push({ at: state.raw.length - 1, midi }); }
+    if (lastNoteAt > 2.6) { lastNoteAt = 0; setRaga(ragaFor((p[1] - MAP.z0) / MD)); const deg = Math.floor((p[0] - MAP.x0) / MW * 11); song.pluck(noteFor(deg), { vel: 0.13, pan: (p[0] / MW) * 1.6 }); state.notes.push({ at: state.raw.length - 1, deg }); }
     ink.geometry.dispose(); ink.geometry = ribbon(state.raw, 0.6, 0.35);
   } else if (dragging) { cam.userAz = dragging.az - (e.clientX - dragging.x) * 0.004; }
 });
@@ -423,7 +427,7 @@ function finishDrawing() {
 }
 function adoptPath(raw, notes) {
   PATH = makePath(raw);
-  state.notes = notes.map((n) => { const p = raw[Math.min(raw.length - 1, n.at)]; return { s: nearestS(p[0], p[1])[1], midi: n.midi }; }).sort((a, b) => a.s - b.s);
+  state.notes = notes.map((n) => { const p = raw[Math.min(raw.length - 1, n.at)]; return { s: nearestS(p[0], p[1])[1], deg: n.deg }; }).sort((a, b) => a.s - b.s);
   ink.geometry.dispose(); ink.geometry = ribbon(PATH.pts, 0.5, 0.35);
   placeWorld();
   history.replaceState(null, '', '#p=' + encodePath(raw));
@@ -441,7 +445,7 @@ function encodePath(raw) {
 function decodePath(str) {
   try { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); const b = new Int16Array(u.buffer), out = []; for (let i = 0; i + 1 < b.length; i += 2) out.push([b[i] / 4, b[i + 1] / 4]); return out.length > 3 ? out : null; } catch { return null; }
 }
-function notesFor(raw) { const n = []; let acc = 0; for (let i = 1; i < raw.length; i++) { acc += Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]); if (acc > 2.6) { acc = 0; n.push({ at: i, midi: noteFor(Math.floor((raw[i][0] - MAP.x0) / MW * 11)) }); } } return n; }
+function notesFor(raw) { const n = []; let acc = 0; for (let i = 1; i < raw.length; i++) { acc += Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]); if (acc > 2.6) { acc = 0; n.push({ at: i, deg: Math.floor((raw[i][0] - MAP.x0) / MW * 11) }); } } return n; }
 
 function toIntro() { song.stopDrone(); resetAll(); setPhase('intro'); hint(''); history.replaceState(null, '', location.pathname); }
 function toDraw() {
@@ -449,7 +453,7 @@ function toDraw() {
   const m = $('draw-msg'); m.classList.remove('warn'); m.innerHTML = 'Press and drag. Start in the north at <b>Mithila</b> or <b>Ayodhya</b>, pass the glowing circles, and finish at <b>Lanka</b>, the island in the south.';
   hint('Each circle is a chapter of the story');
 }
-function resetAll() { if (kavad) kavad.group.visible = false; state.kav = null; document.body.dataset.kpage = '0'; clearWorld(); PATH = null; ink.geometry.dispose(); ink.geometry = new THREE.BufferGeometry(); hideCaption(); moodK = 0; setMapView(); cam.userAz = 0; state.paused = false; }
+function resetAll() { setRasa(null); rasaK = 0; if (kavad) kavad.group.visible = false; state.kav = null; document.body.dataset.kpage = '0'; clearWorld(); PATH = null; ink.geometry.dispose(); ink.geometry = new THREE.BufferGeometry(); hideCaption(); moodK = 0; setMapView(); cam.userAz = 0; state.paused = false; }
 function watchEpic() { song.unlock(); resetAll(); const raw = epicRoute(); adoptPath(raw, notesFor(raw)); state.epic = true; begin(); }
 function begin() {
   if (!PATH) return;
@@ -462,9 +466,24 @@ function begin() {
   hint('Drag to look around · scroll to come closer');
   setTimeout(() => { if (state.phase === 'journey') hint(''); }, 6000);
 }
+// ---- raga by the hour, rasa by the scene ----------------------------------------------------------------------------
+let ragaNow = null;
+function setRaga(key) {
+  if (key === ragaNow) return; ragaNow = key; setScale(key); song.setDrone(RAGAS[key].drone);
+  const R = RAGAS[key], el = $('raga'); el.innerHTML = `<b>राग ${R.dev}</b>Raag ${R.name} · ${R.time}`; el.classList.remove('turn'); void el.offsetWidth; el.classList.add('turn');
+}
+const rasaC = new THREE.Color('#ffffff'); let rasaK = 0, rasaWant = 0, rasaDim = 0;
+function setRasa(key) {
+  const R = RASAS[key], el = $('caption').querySelector('.rasa');
+  if (!R) { el.innerHTML = ''; rasaWant = 0; return; }
+  rasaC.set(R.color); rasaWant = 1; rasaDim = R.dim || 0;
+  el.innerHTML = `<i style="--c:${R.color}"></i>Rasa · ${R.name} <em>${R.dev}</em> · ${R.means}`;
+  song.phrase(key);
+}
 const lankaAt = () => STATIONS.find((s) => s.id === 'lanka');
 let fires = [];
 function onBeat(st, i) {
+  setRasa(st.rasas && st.rasas[i]);
   const hanu = walkers.find((w) => w.id === 'hanuman'), ok = hanu && !hanu.waiting;
   if (st.id === 'rameswaram' && i === 0 && ok) state.leap = { w: hanu, t: 0, to: lankaAt(), h: 12, dur: 2 };
   if (st.id === 'rameswaram' && i === 1) {   // Lanka burns: paper flames over its towers for a while
@@ -519,7 +538,7 @@ function kavadOpen(i) {
   kavadShow();
 }
 function kavadFinale() {
-  const K = state.kav, n = stationsOnPath.length; K.i = n; K.done = state.t;
+  const K = state.kav, n = stationsOnPath.length; K.i = n; K.done = state.t; setRasa(HOMECOMING.rasa);
   stationsOnPath.forEach((s) => (s.seen = true)); storyFlags();
   kavad.setOpen(n); song.flap({ size: 1 }); song.stopDrone();
   document.body.dataset.kpage = '0'; showCaption(HOMECOMING);
@@ -553,7 +572,7 @@ function homecoming() {   // the Pushpaka carries them home along the same road,
 function finale() {
   setPhase('lamps'); song.stopDrone(); state.bloomR = 0; state.endAt = state.t;
   setMapView(); cam.want.dist *= 0.92;
-  showCaption(HOMECOMING);
+  showCaption(HOMECOMING); setRasa(HOMECOMING.rasa);
   [0, 4, 7, 9, 12, 16].forEach((d, i) => setTimeout(() => song.bell(62 + d, 0.1), 400 + i * 650));
   // sky lanterns over the whole land
   const r = rng(77);
@@ -585,7 +604,7 @@ function tick() {
       if (st.id === 'kishkindha') { const h = walkers.find((w) => w.id === 'hanuman'); h.waiting = false; h.h.group.visible = true; h.h.set(1, 0.8); }
       if (st.id === 'panchavati') { const s = walkers.find((w) => w.id === 'sita'); s.taken = true; setTimeout(() => s.h.set(0), 2600); if (goldenDeer) goldenDeer.run = 0.001; }
     }
-    while (state.noteIdx < state.notes.length && state.notes[state.noteIdx].s <= state.S) { song.pluck(state.notes[state.noteIdx].midi, { vel: 0.1 }); state.noteIdx++; }
+    while (state.noteIdx < state.notes.length && state.notes[state.noteIdx].s <= state.S) { song.pluck(noteFor(state.notes[state.noteIdx].deg), { vel: 0.1 }); state.noteIdx++; }
     moodK = 0.92 * state.S / PATH.len;
     if (state.S >= PATH.len && state.pause <= 0) homecoming();
   }
@@ -613,6 +632,9 @@ function tick() {
     for (const L of lanterns) { const k = t - state.endAt - L.at; if (k > 0) { L.s.visible = true; L.s.position.set(L.x + Math.sin(k * 0.5 + L.ph) * 0.8, -2 + k * L.v, L.z + Math.cos(k * 0.4 + L.ph) * 0.6); L.s.material.opacity = Math.max(0, 1 - Math.max(0, L.s.position.y - 26) / 14); } }
     if (ph === 'lamps' && t - state.endAt > 8) { setPhase('end'); hideCaption(); }
   }
+  if (['journey', 'return', 'kavad', 'lamps', 'end'].includes(ph)) setRaga(ragaFor(moodK));
+  if (ph === 'journey' && !state.beats && state.pause <= 0) rasaWant = 0;   // walking between places: the colour fades
+  rasaK += (rasaWant - rasaK) * Math.min(1, dt * 1.2);
   applyMood(moodK);
 
   // what blooms: near the walkers (or the Pushpaka), then everything from home outward at the end

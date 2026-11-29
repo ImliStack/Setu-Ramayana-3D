@@ -20,7 +20,7 @@ No install, no build step.
 
 **[▶ Open the live app](https://setu-ramayana-3d.imlistack.workers.dev)**
 
-[The idea](#-the-idea) · [Features](#-features) · [Kavad mode](#-kavad-mode) · [The story](#-the-story) · [Crafts](#-four-crafts) · [Quick start](#-quick-start) · [How it works](#-how-it-works) · [Roadmap](#-roadmap)
+[The idea](#-the-idea) · [Features](#-features) · [Kavad mode](#-kavad-mode) · [Rasa & raga](#-rasa-and-raga) · [The story](#-the-story) · [Crafts](#-four-crafts) · [Quick start](#-quick-start) · [How it works](#-how-it-works) · [Roadmap](#-roadmap)
 
 <br />
 
@@ -130,6 +130,26 @@ A [Kavad](https://www.rajasthanroyals.com/foundation/sahapedia/articles/the-evol
 - **The innermost shrine** holds Rama, Sita, Lakshmana and Hanuman under a painted halo; at the end every door is open and seven diyas light around them.
 - Back, Next, Pause and speed work as on the walk; **Step inside** flies the camera from the Kavad into the world at the current place.
 
+## ✦ Rasa and raga
+
+Two old Indian ideas shape how every moment feels.
+
+**Raga by the hour.** Hindustani music gives each raga its time of day, its *prahar* ([time theory](https://darbar.org/what-is-prahar-time-theory-in-indian-classical-music/)). Setu's light runs from dawn to night across the journey, and its music follows:
+
+| Time | Raga | Notes (from Sa) | Drone |
+|---|---|---|---|
+| Dawn | **Bhairav** भैरव | S r G m P d N | Sa-Pa |
+| Midday | **Brindavani Sarang** वृंदावनी सारंग | S R m P n | Sa-Pa |
+| Afternoon | **Bhimpalasi** भीमपलासी | S g m P n | Sa-Pa |
+| Evening | **Yaman** यमन | S R G M P D N | Sa-Pa |
+| Night | **Malkauns** मालकौंस | S g m d n | Sa-Ma (it has no Pa) |
+
+Your drawn melody, the station bells and every scene's phrase play in the raga of the moment, so the same line sings Bhairav in Mithila and Malkauns in Lanka. While you draw, the raga follows the map from north (dawn) to south (night). The tanpura drone retunes its second string for Malkauns.
+
+**Rasa by the scene.** The Natya Shastra names nine *rasas*, the flavours of feeling a performance leaves (Google's [Sanskrit Lens](https://artsandculture.google.com/experiment/sanskrit-lens/1gG_LaG1uh-a6Q) explores them too). Each of the 27 scenes has its rasa: *adbhuta* (wonder) at the birth of the princes and the floating stones, *shringara* (love) at Sita's garland, *raudra* (fury) for Kaikeyi's boons and Lanka burning, *karuna* (compassion) for the exile and Jatayu, *bhayanaka* (fear) when Sita is taken, *veera* (courage) for the bridge and the battle, *shanta* (peace) for Guha, Shabari and Sita set free, *hasya* (joy) for Hanuman and Deepavali.
+
+The rasa tints the light toward its colour (rose for love, blue for compassion, red for fury, saffron for courage), deepens the shadows for the sorrowful ones, plays a short phrase in its mood (karuna falls slowly, veera climbs, raudra strikes), and is named on the caption and on the Kavad's page.
+
 ## ✦ The story
 
 | Kanda | Place | Scenes |
@@ -201,7 +221,7 @@ src/world.js        the map: rivers, coast, Lanka, the ten places and their scen
 src/pieces.js       every piece: trees, animals, houses, temples, figures, ships, Pushpaka, Jatayu, Ravana
 src/kavad.js        Kavad mode: the painted box, crest, door pairs on hinges, live windows, story pages, the shrine
 src/styles.js       the four crafts: procedural textures, material variants, rounded geometry, wool shells
-src/audio.js        Bhupali harp, drone, bells, paper flaps and button ticks
+src/audio.js        ragas by the hour, rasa phrases, harp, tanpura drone, bells, paper flaps and button ticks
 lib/                the papercraft kit (MIT, xikhar/papercraft): paper, cards, hinges, springs, lens, sound
 docs/               logo and screenshots
 ```
@@ -217,7 +237,7 @@ docs/               logo and screenshots
 **Next for Setu**
 - [x] **Kavad mode**: the story as a painted story-shrine, door by door
 - [x] Wool: fuzzy silhouette fins, felt stars and fairy lights
-- [ ] Rasa and raga: the music follows the prahar (Bhairav at dawn, Yaman at evening, Malkauns at night) and each scene's rasa tints the light
+- [x] **Rasa and raga**: ragas by the hour, a rasa for every scene
 - [ ] Shadow-puppet night: the scenes replayed as glowing Tholu Bommalata puppets behind a lamp-lit screen
 - [ ] Ganjifa cards: a round painted card for every scene to collect
 - [ ] Narration: an optional voice reading each scene (Hindi and English), and subtitles in more Indian languages
