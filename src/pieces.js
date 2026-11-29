@@ -376,10 +376,44 @@ export const FIGURES = {
   hanuman: { skin: '#e07a2a', cloth: C.vermilion, sash: C.gold, crown: C.gold, mace: true, tail: true },
   shabari: { skin: '#b98a5e', cloth: '#efe4cc', sash: '#a8743e', crown: null, sari: true },
   guha: { skin: '#8a5a3a', cloth: C.teal, sash: C.turmeric, crown: null },
+  sitaCaptive: { skin: '#e9b98c', cloth: '#c8302a', sash: C.turmeric, crown: '#2a1a10', sari: true },
+  dasharatha: { skin: '#e2b07c', cloth: C.turmeric, sash: C.maroon, crown: C.gold, beard: '#f3efe6', staff: true },
+  kaikeyi: { skin: '#e9b98c', cloth: '#2f8a5a', sash: C.gold, crown: C.gold, sari: true },
+  manthara: { skin: '#c99a6a', cloth: '#7a5a3a', sash: '#a8743e', crown: null, sari: true, hunch: true },
+  janaka: { skin: '#e2b07c', cloth: '#f3efe6', sash: C.vermilion, crown: C.gold, beard: '#f3efe6' },
+  vishwamitra: { skin: '#d9a878', cloth: C.saffron, sash: '#c8402a', crown: null, beard: '#f3efe6', staff: true, topknot: true },
+  parashurama: { skin: '#c98a5a', cloth: C.saffron, sash: C.maroon, crown: null, beard: '#3a2a20', axe: true, topknot: true },
+  bharata: { skin: '#4a6fa0', cloth: C.maroon, sash: C.turmeric, crown: C.gold, sandals: true },
+  shurpanakha: { skin: '#7a9a4a', cloth: '#8a2c6a', sash: C.turmeric, crown: '#2a1a10', sari: true, wild: true },
+  ravana: { skin: '#5a6a3a', cloth: C.vermilion, sash: C.gold, crown: C.gold, heads: 10, sword: true, beard: '#2a1a10' },
+  sugriva: { skin: '#c07a3a', cloth: C.turmeric, sash: C.vermilion, crown: C.gold, tail: true },
+  jambavan: { skin: '#3a2a22', cloth: '#4f7a3a', sash: C.turmeric, crown: null, ears: true, staff: true },
+  vibhishana: { skin: '#6a7a9a', cloth: '#f3efe6', sash: C.indigo, crown: C.gold },
+  kumbhakarna: { skin: '#5a6a3a', cloth: '#3f6b34', sash: C.gold, crown: C.gold, mace: true, beard: '#2a1a10' },
+  indrajit: { skin: '#5a6a3a', cloth: C.indigo, sash: C.gold, crown: C.gold, bow: true },
+  nala: { skin: '#b07a40', cloth: C.teal, sash: C.turmeric, crown: null, tail: true, stone: true },
+  kausalya: { skin: '#e2b07c', cloth: '#f3efe6', sash: C.gold, crown: C.gold, sari: true },
+  shatrughna: { skin: '#d9a878', cloth: C.teal, sash: C.vermilion, crown: C.gold, bow: true },
+  bharadwaja: { skin: '#d0a070', cloth: C.saffron, sash: C.maroon, crown: null, beard: '#f3efe6', staff: true, topknot: true },
+  agastya: { skin: '#c4925f', cloth: '#e8b22e', sash: C.vermilion, crown: null, beard: '#f3efe6', staff: true, topknot: true },
+  angada: { skin: '#d08a40', cloth: '#3f8a5a', sash: C.gold, crown: C.gold, tail: true, mace: true },
+  mandodari: { skin: '#e0b48a', cloth: C.indigo, sash: C.gold, crown: C.gold, sari: true },
 };
 export function figure(id, seed = 1) {
   const F = FIGURES[id], H = 2.5;
+  const headXs = F.heads ? Array.from({ length: F.heads }, (_, i) => (i - (F.heads - 1) / 2) * 0.36) : [0];
   const draw = (g) => {
+    if (F.heads) for (const x of headXs) { circ(g, x, 1.98 - Math.abs(x) * 0.08, 0.22); if (F.crown) poly(g, [[x - 0.16, 2.12 - Math.abs(x) * 0.08], [x, 2.5 - Math.abs(x) * 0.08], [x + 0.16, 2.12 - Math.abs(x) * 0.08]]); }
+    if (F.beard) poly(g, [[-0.2, 1.92], [0.2, 1.92], [0, 1.42]]);
+    if (F.staff || F.axe) rect(g, 0.52, 0, 0.09, 2.55);
+    if (F.axe) { g.beginPath(); g.moveTo(0.6, 2.5); g.quadraticCurveTo(1.05, 2.4, 0.95, 2.0); g.lineTo(0.6, 2.15); g.fill(); }
+    if (F.sword) { g.save(); g.translate(0.45, 1.2); g.rotate(-0.5); rect(g, -0.05, 0, 0.1, 1.2); g.restore(); }
+    if (F.hunch) circ(g, -0.28, 1.62, 0.28);
+    if (F.ears) { circ(g, -0.22, 2.2, 0.1); circ(g, 0.22, 2.2, 0.1); }
+    if (F.topknot) circ(g, 0, 2.3, 0.13);
+    if (F.wild) for (const a of [-0.9, -0.4, 0.4, 0.9]) { g.save(); g.translate(0, 2.05); g.rotate(a); rect(g, -0.05, 0.1, 0.1, 0.42); g.restore(); }
+    if (F.stone) circ(g, 0.62, 1.2, 0.24);
+    if (F.sandals) { ell(g, -0.62, 1.35, 0.12, 0.3); ell(g, -0.84, 1.35, 0.12, 0.3); }
     if (F.sari) { g.beginPath(); g.moveTo(-0.45, 0); g.lineTo(0.45, 0); g.lineTo(0.3, 1.3); g.lineTo(-0.3, 1.3); g.fill(); }
     else { rect(g, -0.28, 0, 0.2, 1.0); rect(g, 0.08, 0, 0.2, 1.0); poly(g, [[-0.38, 0.55], [0.38, 0.55], [0.3, 1.1], [-0.3, 1.1]]); }
     poly(g, [[-0.32, 1.0], [0.32, 1.0], [0.36, 1.75], [-0.36, 1.75]]);
@@ -390,7 +424,7 @@ export function figure(id, seed = 1) {
     if (F.mace) { rect(g, 0.42, 1.0, 0.1, 1.2); circ(g, 0.47, 2.25, 0.24); }
     if (F.tail) { g.lineWidth = 0.12; g.beginPath(); g.moveTo(-0.2, 0.9); g.quadraticCurveTo(-1.0, 0.6, -0.9, 1.7); g.stroke(); }
   };
-  const pts = fromDrawing(draw, { w: 2.4, h: 2.9, name: id });
+  const pts = fromDrawing(draw, { w: F.heads ? 4.2 : 2.6, h: 2.9, name: id });
   return wrap(card(pts, (P) => {
     P.fill(F.skin);
     P.parts((g) => {
@@ -401,6 +435,14 @@ export function figure(id, seed = 1) {
       if (F.bow) { g.strokeStyle = '#7a4a22'; g.lineWidth = 0.09; g.beginPath(); g.arc(-0.62, 1.4, 0.75, -1.2, 1.2); g.stroke(); }
       if (F.mace) { g.fillStyle = '#7a4a22'; rect(g, 0.42, 1.0, 0.1, 1.2); g.fillStyle = C.gold; circ(g, 0.47, 2.25, 0.22); }
       if (F.tail) { g.strokeStyle = F.skin; }
+      if (F.staff || F.axe) { g.fillStyle = '#7a4a22'; rect(g, 0.52, 0, 0.09, 2.55); }
+      if (F.axe) { g.fillStyle = '#c8ccd0'; g.beginPath(); g.moveTo(0.6, 2.5); g.quadraticCurveTo(1.05, 2.4, 0.95, 2.0); g.lineTo(0.6, 2.15); g.fill(); }
+      if (F.sword) { g.save(); g.translate(0.45, 1.2); g.rotate(-0.5); g.fillStyle = '#d8dce0'; rect(g, -0.04, 0.2, 0.08, 1.0); g.fillStyle = C.gold; rect(g, -0.1, 0.15, 0.2, 0.08); g.restore(); }
+      if (F.hunch) { g.fillStyle = F.cloth; circ(g, -0.28, 1.62, 0.26); }
+      if (F.stone) { g.fillStyle = '#b8a284'; circ(g, 0.62, 1.2, 0.22); }
+      if (F.sandals) { g.fillStyle = '#7a4a22'; ell(g, -0.62, 1.35, 0.1, 0.27); ell(g, -0.84, 1.35, 0.1, 0.27); }
+      if (F.wild) { g.fillStyle = '#2a1a10'; for (const a of [-0.9, -0.4, 0.4, 0.9]) { g.save(); g.translate(0, 2.05); g.rotate(a); rect(g, -0.045, 0.1, 0.09, 0.4); g.restore(); } }
+      if (F.heads) for (const x of headXs) { if (!x) continue; const y = 1.98 - Math.abs(x) * 0.08; g.fillStyle = F.skin; circ(g, x, y, 0.2); if (F.crown) { g.fillStyle = F.crown; poly(g, [[x - 0.15, y + 0.13], [x, y + 0.5], [x + 0.15, y + 0.13]]); } }
     });
     P.parts((g) => {
       g.fillStyle = F.sash; poly(g, [[-0.32, 1.0], [0.32, 1.65], [0.32, 1.75], [-0.32, 1.12]]);
@@ -409,6 +451,10 @@ export function figure(id, seed = 1) {
       g.fillStyle = C.vermilion; rect(g, -0.02, 2.1, 0.04, 0.1);
       g.fillStyle = '#2a1a10'; if (!F.sari) { g.beginPath(); g.arc(0, 2.04, 0.27, 0.1, Math.PI - 0.1); g.fill(); } else { g.beginPath(); g.arc(0, 2.02, 0.29, 0.0, Math.PI); g.fill(); rect(g, -0.32, 1.45, 0.14, 0.6); }
       if (F.crown) { g.fillStyle = C.vermilion; circ(g, 0, 2.3, 0.05); }
+      if (F.beard) { g.fillStyle = F.beard; poly(g, [[-0.19, 1.9], [0.19, 1.9], [0, 1.44]]); }
+      if (F.topknot) { g.fillStyle = '#2a1a10'; circ(g, 0, 2.3, 0.12); }
+      if (F.ears) { g.fillStyle = F.skin; circ(g, -0.22, 2.2, 0.09); circ(g, 0.22, 2.2, 0.09); }
+      if (F.heads) for (const x of headXs) { if (!x) continue; const y = 1.98 - Math.abs(x) * 0.08; g.fillStyle = C.white; circ(g, x - 0.07, y + 0.02, 0.045); circ(g, x + 0.07, y + 0.02, 0.045); g.fillStyle = C.ink; circ(g, x - 0.06, y + 0.02, 0.025); circ(g, x + 0.08, y + 0.02, 0.025); g.fillStyle = '#2a1a10'; rect(g, x - 0.1, y - 0.12, 0.2, 0.04); }
     }, { depth: 0.6 });
   }, { seed, ppu: 110, contact: { amount: 0.08, height: 0.2 } }));
 }

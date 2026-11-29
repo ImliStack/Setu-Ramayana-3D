@@ -36,11 +36,11 @@
 <section id="intro" class="sheet panel" aria-labelledby="intro-title">
   <p class="eyebrow">A pop-up paper Ramayana</p>
   <h1 id="intro-title">Walk the Ramayana, <span>in paper.</span></h1>
-  <p class="lede">Ten places, seven Kandas, from Mithila to Lanka and home for Deepavali. The world folds up around Rama, Sita and Lakshmana as they walk.</p>
+  <p class="lede">Fourteen places, seven Kandas, from Mithila to Lanka and home for Deepavali. The world folds up around Rama, Sita and Lakshmana as they walk.</p>
   <div class="choices">
     <button id="c-watch" class="choice primary">
       <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
-      <span class="txt"><b>Watch the story</b><small>The whole story, through all ten places. About six minutes.</small></span>
+      <span class="txt"><b>Watch the story</b><small>The whole story, through all fourteen places. About eight minutes.</small></span>
     </button>
     <button id="c-kavad" class="choice">
       <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 21V8l8-5 8 5v13z" fill="none" stroke-width="2" stroke-linejoin="round"/><path d="M8 21v-8h8v8M12 13v8" fill="none" stroke-width="1.8"/></svg></span>
@@ -82,14 +82,20 @@
 <!-- 3. journey: chapters on top, controls at the bottom -->
 <nav id="chapters" aria-label="chapters of the journey"><div class="track"><div class="fill"></div></div><ol></ol></nav>
 <nav id="playbar" class="sheet" aria-label="journey controls">
-  <button id="btn-prev" class="btn" aria-label="Previous scene" title="Previous scene (←)"></button>
-  <button id="btn-pause" class="btn">❚❚ Pause</button>
-  <button id="btn-next" class="btn" aria-label="Next scene" title="Next scene (→)"></button>
+  <div class="grp" role="group" aria-label="scenes">
+    <button id="btn-prev" class="btn" aria-label="Previous scene" title="Previous scene (←)"></button>
+    <button id="btn-pause" class="btn primary" title="Pause or play (Space)">Pause</button>
+    <button id="btn-next" class="btn" aria-label="Next scene" title="Next scene (→)"></button>
+  </div>
+  <i class="sep" aria-hidden="true"></i>
   <button id="btn-view" class="btn">Map view</button>
-  <button id="btn-speed" class="btn">Speed 1×</button>
-  <button id="btn-names" class="btn" aria-pressed="true" title="Show names on hover (N)"></button>
-  <button id="btn-style" class="btn">Made of paper</button>
-  <button id="btn-film" class="btn" title="Record the journey as a film">🎬<span class="lbl">Film</span></button>
+  <i class="sep" aria-hidden="true"></i>
+  <div class="grp" role="group" aria-label="settings">
+    <button id="btn-speed" class="btn icon" title="Speed">1×</button>
+    <button id="btn-names" class="btn icon" aria-pressed="true" aria-label="Names on hover" title="Names on hover (N)"></button>
+    <button id="btn-style" class="btn icon" aria-label="Change the craft" title="Change the craft">Paper</button>
+    <button id="btn-film" class="btn icon" aria-label="Make a film" title="Make a film"></button>
+  </div>
 </nav>
 
 <aside id="caption" aria-live="polite">

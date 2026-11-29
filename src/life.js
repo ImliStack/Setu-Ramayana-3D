@@ -73,7 +73,7 @@ export function createWorldLife({ scene, camera }) {
         if (!q.on) continue; q.age += dt; const u = q.age / q.life;
         if (u >= 1) { q.on = false; q.m.visible = false; continue; }
         q.m.position.x += q.vx * dt * (0.4 + u); q.m.position.y += dt * (0.9 - u * 0.4); q.m.position.z += q.vz * dt;
-        q.m.scale.setScalar(0.28 + u * 0.9); q.m.material.opacity = Math.min(1, u * 6) * (1 - u) * 0.85;
+        q.m.scale.setScalar(0.18 + u * 0.55); q.m.material.opacity = Math.min(1, u * 6) * (1 - u) * 0.5;
         q.m.quaternion.copy(camera.quaternion);
       }
     },

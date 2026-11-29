@@ -8,7 +8,7 @@
 
 Draw a path across an inked map of the epic. Your line sings a Bhupali melody as you draw it,
 then Rama, Sita and Lakshmana walk it, and a handmade world unfolds around them: from Mithila
-to Lanka across ten places and seven Kandas, morning to the night of Deepavali. Or open it as a **Kavad**, Rajasthan's painted story-shrine, door by door. Pick the craft
+to Lanka across fourteen places and seven Kandas, with twenty-nine characters, morning to the night of Deepavali. Or open it as a **Kavad**, Rajasthan's painted story-shrine, door by door. Pick the craft
 it is made of: Sanjhi paper, needle-felted wool, claymation clay or Channapatna lacquered wood.
 No install, no build step.
 
@@ -20,7 +20,7 @@ No install, no build step.
 
 **[▶ Open the live app](https://setu-ramayana-3d.imlistack.workers.dev)**
 
-[The idea](#-the-idea) · [Features](#-features) · [Kavad mode](#-kavad-mode) · [Rasa & raga](#-rasa-and-raga) · [Make a film](#-make-a-film) · [A living world](#-a-living-world) · [The story](#-the-story) · [Crafts](#-four-crafts) · [Quick start](#-quick-start) · [How it works](#-how-it-works) · [Roadmap](#-roadmap)
+[Demo](#-demo) · [The idea](#-the-idea) · [Features](#-features) · [The cast](#-the-cast) · [Kavad mode](#-kavad-mode) · [Rasa & raga](#-rasa-and-raga) · [Make a film](#-make-a-film) · [A living world](#-a-living-world) · [The story](#-the-story) · [Crafts](#-four-crafts) · [Quick start](#-quick-start) · [How it works](#-how-it-works) · [Roadmap](#-roadmap)
 
 <br />
 
@@ -31,6 +31,14 @@ No install, no build step.
 </div>
 
 <br />
+
+## ✦ Demo
+
+<div align="center">
+<img src="docs/demo.gif" alt="Ravana's chariot carries Sita away from Panchavati; Hanuman leaps for Lanka; the Kavad opens a door onto a living scene; Deepavali lamps along the road" width="100%" />
+<br />
+<sub>Ravana's chariot · Hanuman's leap · the Kavad · Deepavali · <a href="docs/demo.mp4"><b>watch the full 66-second film (MP4)</b></a>, rendered frame by frame from the app</sub>
+</div>
 
 ## ✦ The idea
 
@@ -49,11 +57,12 @@ Setu (सेतु, "bridge") combines five things found nowhere together:
 
 <table>
   <tr>
-    <td align="center"><b>10</b><br /><sub>places on the map</sub></td>
-    <td align="center"><b>7</b><br /><sub>Kandas, 27 story scenes</sub></td>
+    <td align="center"><b>14</b><br /><sub>places on the map</sub></td>
+    <td align="center"><b>7</b><br /><sub>Kandas, 30 story scenes</sub></td>
+    <td align="center"><b>29</b><br /><sub>characters</sub></td>
     <td align="center"><b>4</b><br /><sub>crafts, switched live</sub></td>
     <td align="center"><b>~800</b><br /><sub>pieces that pop up</sub></td>
-    <td align="center"><b>45</b><br /><sub>kinds of paper piece</sub></td>
+    <td align="center"><b>70+</b><br /><sub>kinds of paper piece</sub></td>
     <td align="center"><b>0</b><br /><sub>build steps or images</sub></td>
   </tr>
 </table>
@@ -68,12 +77,28 @@ Setu (सेतु, "bridge") combines five things found nowhere together:
     <td align="center"><sub><b>Draw</b>: the line sings, and the places it passes light up</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/mithila-paper.jpg" alt="Mithila in paper: Shiva's bow, Janaka's palace and the story card" /></td>
-    <td width="50%"><img src="docs/screenshots/pushpaka-lanka.jpg" alt="The Pushpaka rising over golden Lanka at dusk" /></td>
+    <td width="50%"><img src="docs/screenshots/ayodhya-court.jpg" alt="Ayodhya: Dasharatha, Kausalya, Kaikeyi and Manthara at the palace, the Ayodhya Kanda banner" /></td>
+    <td width="50%"><img src="docs/screenshots/abduction.jpg" alt="Panchavati: Ravana's flying chariot rises over the trees with Sita" /></td>
   </tr>
   <tr>
-    <td align="center"><sub><b>Mithila</b>: Bala Kanda, scene 1 of 4</sub></td>
-    <td align="center"><sub><b>Pushpaka</b>: rising from golden Lanka at dusk</sub></td>
+    <td align="center"><sub><b>Ayodhya</b>: Kaikeyi's boons, in the court of Dasharatha</sub></td>
+    <td align="center"><sub><b>Panchavati</b>: Ravana's chariot carries Sita away</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/hanuman-leap.jpg" alt="Rameswaram: Hanuman leaps for Lanka, the Sundara Kanda banner" /></td>
+    <td width="50%"><img src="docs/screenshots/lanka-ravana.jpg" alt="Lanka: the giant ten-headed Ravana among the golden towers, the Yuddha Kanda banner" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Rameswaram</b>: Hanuman's leap across the ocean</sub></td>
+    <td align="center"><sub><b>Lanka</b>: ten-headed Ravana, before the battle</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/monsoon.jpg" alt="Kishkindha in the monsoon rain among palms and boulders" /></td>
+    <td width="50%"><img src="docs/screenshots/reunion.jpg" alt="Ashoka Vatika: Rama and Sita together again under the ashoka trees" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Kishkindha</b>: the monsoon rains, Raag Bhimpalasi</sub></td>
+    <td align="center"><sub><b>Ashoka Vatika</b>: Rama and Sita together again</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/homecoming.jpg" alt="The Pushpaka flying over Ayodhya as the diyas light up" /></td>
@@ -88,14 +113,15 @@ Setu (सेतु, "bridge") combines five things found nowhere together:
 ## ✦ Features
 
 **Two ways in**
-- **Watch the story**: the classic route through all ten places, about six minutes.
+- **Watch the story**: the classic route through all fourteen places, about eight minutes.
 - **Draw your own path**: press and drag on the map. Every few steps of ink plays a note (x position picks the swara, so a wavy line sings up and down the scale). Lift, and the path is smoothed and measured: it tells you which places of the story it passes, and only those chapters are told.
 - **Share a path**: the line is encoded in the link (`#p=…`), so a friend opens your road and your song.
 
 **The journey**
 - A chapter strip across the top fills as they walk; each place tells two to four scenes on a card that folds in from the side, with its Kanda and a `1 / 4` counter.
 - The world blooms around the travellers: colour patches drop onto the pencil map, rivers flow in piece by piece, and every tree, house, animal and temple rises on its hinge.
-- Story moments are animated: Sita folds away at Panchavati as the golden deer runs; Hanuman joins at Kishkindha, leaps the ocean, and Lanka catches fire; he flies north and returns with the Sanjeevani mountain; the Ravana effigy falls; Sita rises again.
+- Story moments are animated: the golden deer runs, and **Ravana's flying chariot carries Sita from Panchavati to Lanka**, where she waits in the Ashoka grove; Hanuman joins at Kishkindha, leaps the ocean, and Lanka catches fire; he flies north and returns with the Sanjeevani mountain; Kumbhakarna wakes, giant Ravana falls, and Sita and Rama meet again in the Ashoka Vatika.
+- Characters rise at their own moment: Shurpanakha and Ravana at Panchavati, Parashurama at the end of Bala Kanda, Bharata with the sandals, Vibhishana when he crosses over, Kumbhakarna and Indrajit when the battle begins.
 - Wherever your line crosses the sea, floating stones written **राम** form the Setu, with vanaras beside it. Rivers get stepping stones.
 - **Pushpaka homecoming**: the flying chariot rises from Lanka and carries all four home along your road, lighting every diya it passes; then sky lanterns rise over the whole land.
 - Day turns to golden hour, dusk and a moonlit night across the journey; windows glow, and paper birds fly by day.
@@ -146,7 +172,7 @@ Two old Indian ideas shape how every moment feels.
 
 Your drawn melody, the station bells and every scene's phrase play in the raga of the moment, so the same line sings Bhairav in Mithila and Malkauns in Lanka. While you draw, the raga follows the map from north (dawn) to south (night). The tanpura drone retunes its second string for Malkauns.
 
-**Rasa by the scene.** The Natya Shastra names nine *rasas*, the flavours of feeling a performance leaves (Google's [Sanskrit Lens](https://artsandculture.google.com/experiment/sanskrit-lens/1gG_LaG1uh-a6Q) explores them too). Each of the 27 scenes has its rasa: *adbhuta* (wonder) at the birth of the princes and the floating stones, *shringara* (love) at Sita's garland, *raudra* (fury) for Kaikeyi's boons and Lanka burning, *karuna* (compassion) for the exile and Jatayu, *bhayanaka* (fear) when Sita is taken, *veera* (courage) for the bridge and the battle, *shanta* (peace) for Guha, Shabari and Sita set free, *hasya* (joy) for Hanuman and Deepavali.
+**Rasa by the scene.** The Natya Shastra names nine *rasas*, the flavours of feeling a performance leaves (Google's [Sanskrit Lens](https://artsandculture.google.com/experiment/sanskrit-lens/1gG_LaG1uh-a6Q) explores them too). Each of the 30 scenes has its rasa: *adbhuta* (wonder) at the birth of the princes and the floating stones, *shringara* (love) at Sita's garland, *raudra* (fury) for Kaikeyi's boons and Lanka burning, *karuna* (compassion) for the exile and Jatayu, *bhayanaka* (fear) when Sita is taken, *veera* (courage) for the bridge and the battle, *shanta* (peace) for Guha, Shabari and Sita set free, *hasya* (joy) for Hanuman and Deepavali.
 
 The rasa tints the light toward its colour (rose for love, blue for compassion, red for fury, saffron for courage), deepens the shadows for the sorrowful ones, plays a short phrase in its mood (karuna falls slowly, veera climbs, raudra strikes), and is named on the caption and on the Kavad's page.
 
@@ -173,13 +199,35 @@ It records in real time, so keep the tab open and in front. The approach follows
 
 Ideas taken from the reference repos ([papercraft](https://github.com/xikhar/papercraft), [diorama](https://github.com/educlopez/diorama), [anidoodle](https://github.com/alexgreensh/anidoodle), [mg-styles-15](https://github.com/Vincentwei1021/mg-styles-15)) and made the epic's own:
 
-- **The map inks itself in.** On the first screen the map is drawn in the order an artist works: the border, then the watercolour washes, the rivers flowing west to east, the coast, Lanka, the little sketched trees and hills, the ten places one after another in story order, the labels, the title and the compass.
+- **The map inks itself in.** On the first screen the map is drawn in the order an artist works: the border, then the watercolour washes, the rivers flowing west to east, the coast, Lanka, the little sketched trees and hills, the fourteen places one after another in story order, the labels, the title and the compass.
 - **Every land has its weather** (the papercraft kit's `paper-life`): marigold petals drift over Kosala, leaves fall in the Dandaka forest, the monsoon rains at Kishkindha (where the epic waits out the rains), mist lies on the rivers at dawn, fireflies come out at night, cloud shadows slide over the land by day, and paper butterflies and pollen hang in the air.
 - **Creatures with a behaviour:** deer are shy and bound away when Rama comes near, cows and elephants graze, peacocks wander, monkeys hop about; smoke curls from the chimneys of the houses that have risen.
 - **Tap anything and it acts** (diorama's tap-to-trigger). Hover shows its name and what a tap does: break Shiva's bow, send the golden deer running, let Guha's boat cross the Ganga, make Hanuman leap, light a diya, bring Ravana down, make a peacock dance, open a lotus, shake a tree for its fruit, ring the temple bell, or call down a shower of flowers over the palace.
 - **A camera shot for every scene** (cue sheets after mg-styles-15), chosen by its rasa: a slow push-in for love, a happy orbit for joy, low and close for compassion, a tight tremor for fury, a crane up for courage, a rising orbit for wonder, wide and still for peace; and shots written by hand for the bow breaking, Hanuman's leap across the ocean, the Setu over the water, the Sanjeevani mountain and Ravana's fall.
 - **Each Kanda's title drops in** like a paper banner as the story enters it, in English and Devanagari (and into films too).
 - **The Kavad's pages write themselves**, letter by letter, as each scene begins; your drawn path is laid as a tapered brush stroke.
+
+## ✦ The cast
+
+Twenty-nine characters, each a folk-print paper puppet (Pattachitra colours, beards, crowns, topknots, bows, maces, an axe, a sword, ten heads), standing at their own place in the story. Hover any of them for their name in English and Devanagari.
+
+| Place | Characters |
+|---|---|
+| Everywhere | **Rama**, **Sita**, **Lakshmana**; **Hanuman** from Kishkindha on |
+| Mithila | King **Janaka**, Sage **Vishwamitra**, **Parashurama** (axe) |
+| Ayodhya | King **Dasharatha**, Queen **Kausalya**, Queen **Kaikeyi**, **Manthara**, **Shatrughna** |
+| Shringaverapura | **Guha** the boatman, with his boat |
+| Prayag | Sage **Bharadwaja** |
+| Chitrakoot | **Bharata**, carrying the sandals |
+| Agastya's ashram | Sage **Agastya** |
+| Panchavati | **Shurpanakha**, **Ravana** (ten heads), **Maricha** the golden deer |
+| Jatayu | **Jatayu**, the vulture king |
+| Lake Pampa | **Shabari** |
+| Rishyamukha | **Sugriva** |
+| Kishkindha | **Angada**, **Jambavan**, **Sampati** |
+| Rameswaram | **Vibhishana**, **Nala** with a stone, the vanaras |
+| Lanka | **Ravana** (a giant), **Kumbhakarna** (bigger still), **Indrajit**, Queen **Mandodari** |
+| Ashoka Vatika | **Sita**, waiting in the grove |
 
 ## ✦ The story
 
@@ -188,13 +236,17 @@ Ideas taken from the reference repos ([papercraft](https://github.com/xikhar/pap
 | Bala | **Mithila** | The four princes are born · Vishwamitra, Tataka and Ahalya · Shiva's bow breaks, Sita's garland · Parashurama bows |
 | Ayodhya | **Ayodhya** | Manthara and Kaikeyi's two boons · Rama leaves with Sita and Lakshmana |
 | Ayodhya | **Shringaverapura** | Guha ferries them across the Ganga |
+| Ayodhya | **Prayag** | Sage Bharadwaja welcomes them where the Ganga meets the Yamuna |
 | Ayodhya | **Chitrakoot** | Dasharatha dies, Bharata comes · Bharata carries the sandals to Nandigram |
+| Aranya | **Agastya's ashram** | The sage who drank the ocean gives Rama divine weapons |
 | Aranya | **Panchavati** | Shurpanakha · the golden deer, Sita taken |
 | Aranya | **Jatayu** | The vulture king fights Ravana and falls |
 | Aranya | **Lake Pampa** | Kabandha points the way · Shabari's berries |
+| Kishkindha | **Rishyamukha** | Sugriva hides from Vali and sends Hanuman to meet the strangers |
 | Kishkindha | **Kishkindha** | Hanuman and Sugriva · Vali falls · Sampati sees Sita |
 | Sundara | **Rameswaram** | Hanuman's leap and Rama's ring · Lanka burns · Vibhishana crosses over · the Setu is built |
-| Yuddha | **Lanka** | Kumbhakarna and Indrajit · the Sanjeevani mountain · Ravana falls, Sita is free |
+| Yuddha | **Lanka** | Kumbhakarna and Indrajit · the Sanjeevani mountain · Ravana falls, Vibhishana is crowned |
+| Yuddha | **Ashoka Vatika** | Rama and Sita together again · the vanaras dance, the Pushpaka waits |
 | Uttara | **Ayodhya again** | The Pushpaka flies home; coronation; Deepavali |
 
 Retold briefly in our own words, after Valmiki. Public-domain translations for further reading: R. T. H. Griffith's verse *Rámáyan of Válmíki* ([Project Gutenberg #24869](https://www.gutenberg.org/ebooks/24869)), R. C. Dutt's condensed *Ramayana and Mahabharata*, and J. C. Oman's *The Great Indian Epics* ([#73417](https://www.gutenberg.org/ebooks/73417)).
@@ -228,7 +280,7 @@ Every piece keeps its print; a craft swaps its body (new rounded geometry, cache
 ```bash
 git clone https://github.com/ImliStack/Setu-Ramayana-3D.git
 cd Setu-Ramayana-3D
-python3 -m http.server 5195     # → http://localhost:5195
+python3 tools/serve.py 5195 .   # → http://localhost:5195 (a static server that never caches, so edits always reload)
 ```
 
 three.js r187 loads from jsDelivr through the page's import map; fonts from Google Fonts.
@@ -248,13 +300,14 @@ index.html          the page: brand, welcome, draw card, chapter strip, controls
 style.css           cut-paper UI: folk border sheets, pushable card buttons (shadow, edge, face), hover tags
 src/main.js         renderer and lens, the map, patches and rivers, the world along a path, moods,
                     camera, drawing, story beats and their animations, Pushpaka, lanterns, hover, crafts
-src/world.js        the map: rivers, coast, Lanka, the ten places and their scenes, land types, the pencil print
+src/world.js        the map: rivers, coast, Lanka, the fourteen places and their scenes, land types, the pencil print
 src/pieces.js       every piece: trees, animals, houses, temples, figures, ships, Pushpaka, Jatayu, Ravana
 src/film.js         make a film: film-size rendering, the story drawn into each frame, MediaRecorder with the music
 src/kavad.js        Kavad mode: the painted box, crest, door pairs on hinges, live windows, story pages, the shrine
 src/styles.js       the four crafts: procedural textures, material variants, rounded geometry, wool shells
 src/life.js         the living world: regional weather, flyers, mist, cloud shadows, critters, chimney smoke, bursts
 src/audio.js        ragas by the hour, rasa phrases, harp, tanpura drone, bells, paper flaps and button ticks
+tools/serve.py      a no-cache static server for local work
 lib/                the papercraft kit (MIT, xikhar/papercraft): paper, cards, hinges, springs, lens, sound
 docs/               logo and screenshots
 ```

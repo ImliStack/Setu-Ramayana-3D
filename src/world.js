@@ -67,7 +67,8 @@ export const RASAS = {
 const RASA_OF = {
   mithila: ['adbhuta', 'veera', 'shringara', 'raudra'], ayodhya: ['raudra', 'karuna'], ganga: ['shanta'], chitrakoot: ['karuna', 'shanta'],
   panchavati: ['raudra', 'bhayanaka'], jatayu: ['karuna'], pampa: ['adbhuta', 'shanta'], kishkindha: ['hasya', 'veera', 'adbhuta'],
-  rameswaram: ['adbhuta', 'raudra', 'shanta', 'veera'], lanka: ['veera', 'adbhuta', 'shanta'],
+  rameswaram: ['adbhuta', 'raudra', 'shanta', 'veera'], lanka: ['veera', 'adbhuta', 'veera'],
+  prayag: ['shanta'], agastya: ['adbhuta'], rishyamukha: ['bhayanaka'], ashokavatika: ['shringara', 'hasya'],
 };
 export const STATIONS = [
   { id: 'mithila', x: 16, z: -36, kanda: 'Bala Kanda', name: 'Mithila', dev: 'मिथिला', note: 7, events: [
@@ -80,9 +81,13 @@ export const STATIONS = [
     'Rama leaves without a word of anger, with Sita and Lakshmana at his side. The whole city follows them to the edge of the kingdom.'] },
   { id: 'ganga', x: -22, z: -20.5, kanda: 'Ayodhya Kanda', name: 'Shringaverapura', dev: 'शृंगवेरपुर', note: 2, events: [
     'Guha the boatman, his old friend, washes Rama’s feet and ferries the three exiles across the Ganga.'] },
+  { id: 'prayag', x: -18, z: -13, kanda: 'Ayodhya Kanda', name: 'Prayag', dev: 'प्रयाग', note: 1, events: [
+    'Where the Ganga meets the Yamuna, the sage Bharadwaja welcomes them to his ashram, and shows them the road to Chitrakoot.'] },
   { id: 'chitrakoot', x: -13, z: -8, kanda: 'Ayodhya Kanda', name: 'Chitrakoot', dev: 'चित्रकूट', note: 4, events: [
     'In Ayodhya, King Dasharatha dies of grief. Bharata refuses the throne and comes to the hills to bring Rama home.',
     'Rama keeps his father’s word. Bharata carries his sandals back, sets them on the throne, and rules in Rama’s name from Nandigram.'] },
+  { id: 'agastya', x: -8, z: -2, kanda: 'Aranya Kanda', name: 'Agastya\u2019s ashram', dev: 'अगस्त्य आश्रम', note: 5, events: [
+    'Deep in the Dandaka forest, the sage Agastya, who once drank the ocean, gives Rama a divine bow and arrows for the trials ahead.'] },
   { id: 'panchavati', x: -1, z: -1, kanda: 'Aranya Kanda', name: 'Panchavati', dev: 'पंचवटी', note: 3, events: [
     'They live in a hut by the Godavari. Ravana’s sister Shurpanakha comes to tempt Rama, and Lakshmana cuts off her nose.',
     'To take revenge, Ravana sends Maricha as a golden deer. While the brothers chase it, Ravana carries Sita away in his flying chariot.'] },
@@ -91,6 +96,8 @@ export const STATIONS = [
   { id: 'pampa', x: 15, z: -5, kanda: 'Aranya Kanda', name: 'Lake Pampa', dev: 'पम्पा सरोवर', note: 6, events: [
     'Freed from his curse, the headless demon Kabandha points the way to Lake Pampa.',
     'Old Shabari has waited all her life. She offers Rama berries, tasting each one to give him only the sweet.'] },
+  { id: 'rishyamukha', x: 23, z: -2, kanda: 'Kishkindha Kanda', name: 'Rishyamukha', dev: 'ऋष्यमूक', note: 2, events: [
+    'On Rishyamukha hill, Sugriva hides from his brother Vali. He sends Hanuman, disguised as a young scholar, to see who the two strangers are.'] },
   { id: 'kishkindha', x: 27, z: 12, kanda: 'Kishkindha Kanda', name: 'Kishkindha', dev: 'किष्किन्धा', note: 5, events: [
     'In the rocky hills Hanuman bows to Rama, and Rama and Sugriva swear friendship by a fire.',
     'Rama defeats Sugriva’s brother Vali, and Sugriva becomes king of the vanaras.',
@@ -103,7 +110,10 @@ export const STATIONS = [
   { id: 'lanka', x: 17, z: 39, kanda: 'Yuddha Kanda', name: 'Lanka', dev: 'लंका', note: 9, events: [
     'The great battle begins. Giant Kumbhakarna wakes from his long sleep and falls. Indrajit’s weapon strikes Lakshmana down.',
     'Hanuman flies to the Himalaya. He cannot tell which herb is Sanjeevani, so he brings back the whole mountain, and Lakshmana lives.',
-    'Rama’s arrow finds Ravana’s heart, and Ravana falls. Vibhishana is crowned in Lanka, and Sita is free.'] },
+    'Rama’s arrow finds Ravana’s heart, and Ravana falls. Vibhishana is crowned king of Lanka.'] },
+  { id: 'ashokavatika', x: 9, z: 41, kanda: 'Yuddha Kanda', name: 'Ashoka Vatika', dev: 'अशोक वाटिका', note: 11, events: [
+    'In the Ashoka grove, Sita has waited through all of it. Rama and Sita are together again.',
+    'Hanuman bows, the vanaras dance, and the flying Pushpaka waits to carry everyone home.'] },
 ];
 for (const s of STATIONS) { s.line = s.events[0]; s.rasas = RASA_OF[s.id]; }
 export const HOMECOMING = { rasa: 'hasya', kanda: 'Uttara Kanda', name: 'Deepavali', dev: 'दीपावली', line: 'The Pushpaka carries them home. Bharata has kept the sandals on the throne all fourteen years. Rama is crowned in Ayodhya, and every lamp in the kingdom is lit.' };
@@ -124,7 +134,7 @@ export const BIOME_NAMES = { kosala: 'Kosala', forest: 'Dandaka forest', rocky: 
 
 // ---- the canonical route (the "follow the epic" button): through every station in order ------------------------
 export function epicRoute() {
-  const ctrl = [[19, -38], [16, -36], [8, -34], [-6, -36], [-20, -36], [-30, -35], [-36, -33], [-32, -28], [-26, -23], [-22, -20.5], [-19, -14], [-13, -8], [-7, -4], [-1, -1], [3, -3.6], [6, -4.5], [10, -6], [15, -5], [20, -1], [24, 5], [27, 12], [24, 16], [14, 18], [6, 20], [7, 25], [10, 30], [14, 34], [17, 38]];
+  const ctrl = [[19, -38], [16, -36], [8, -34], [-6, -36], [-20, -36], [-30, -35], [-36, -33], [-32, -28], [-26, -23], [-22, -20.5], [-20, -16.5], [-18, -13], [-15.5, -10.5], [-13, -8], [-10.5, -4.5], [-8, -2], [-4.5, -1.2], [-1, -1], [3, -3.6], [6, -4.5], [10, -6], [15, -5], [19, -4.5], [23, -2], [25.5, 4], [27, 12], [24, 16], [14, 18], [6, 20], [7, 25], [10, 30], [14, 34], [17, 38], [13, 40.5], [9, 41]];
   return riverLine(ctrl, 0, 0).pts;
 }
 

@@ -6,3 +6,6 @@ wrangler.jsonc
 README.md
 docs/screenshots
 node_modules
+tools
+docs/demo.mp4
+docs/demo.gif

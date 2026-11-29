@@ -254,3 +254,25 @@ body.filming #stage canvas { object-fit: contain; background: #000; }
 #kanda::after { content: ''; display: block; width: 46%; height: 8px; margin: 14px auto 0; background: linear-gradient(135deg, var(--verm) 25%, transparent 25%) 0 0/11px 8px repeat-x, linear-gradient(225deg, var(--verm) 25%, transparent 25%) 0 0/11px 8px repeat-x; }
 body.filming #kanda { visibility: hidden; }
 #tag i { font: italic 500 13px 'Cormorant Garamond', serif; color: var(--ink-2); margin-top: 2px; }
+
+/* ---- the journey tray: one line, equal heights, grouped (transport · view · settings) ---- */
+#playbar { display: flex; align-items: center; gap: 10px; padding: 9px 12px 11px; flex-wrap: nowrap; max-width: 96vw; }
+#playbar .grp { display: flex; align-items: center; gap: 6px; }
+#playbar .sep { width: 1px; height: 26px; background: var(--line); flex: none; }
+#playbar .btn.push { flex: none; }
+#playbar .btn.push > .p-front { height: 40px; padding: 0 14px; white-space: nowrap; font-size: 15px; gap: 7px; }
+#playbar .btn.icon.push > .p-front { width: 44px; padding: 0; }
+#playbar .btn.icon .lbl { display: none; }
+#playbar #btn-speed > .p-front { font: 700 15px 'Cormorant Garamond', serif; letter-spacing: 0; }
+#playbar #btn-pause > .p-front { min-width: 104px; }
+#playbar .btn.icon[aria-pressed="false"] > .p-front { color: rgba(59,36,22,.45); }
+#playbar .btn.icon[aria-pressed="false"] > .p-front svg { opacity: .5; }
+#playbar .btn.icon[aria-pressed="true"] > .p-front { box-shadow: inset 0 0 0 1px var(--line), inset 0 -3px 0 var(--turm); }
+#playbar svg { width: 18px; height: 18px; }
+#playbar .swatch { width: 18px; height: 18px; }
+body:is([data-phase="journey"], [data-phase="kavad"]) #hint { bottom: 128px; }
+@media (max-width: 720px) {
+  #playbar { gap: 6px; padding: 7px 8px 9px; } #playbar .grp { gap: 4px; }
+  #playbar .btn.push > .p-front { height: 38px; padding: 0 10px; } #playbar .btn.icon.push > .p-front { width: 38px; }
+  #playbar #btn-pause > .p-front { min-width: 0; } #playbar #btn-view .lbl { display: none; }
+}

@@ -3,7 +3,7 @@
 // a small mark), and MediaRecorder joins it with the music. MP4 where the browser can, WebM otherwise.
 
 const TYPES = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
-export const FILM_SIZES = { landscape: [1920, 1080], reel: [1080, 1920] };
+export const FILM_SIZES = { landscape: [1920, 1080], reel: [1080, 1920], hd: [1280, 720] };
 export function filmSupported() { return typeof MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream; }
 const pickType = () => TYPES.find((t) => MediaRecorder.isTypeSupported(t)) || '';
 
@@ -31,6 +31,9 @@ export class Film {
     this.rec.start(1000);
     return [W, H];
   }
+
+  /** a film canvas without a recorder (frame-exact captures) */
+  prepare(format = 'hd') { const [W, H] = FILM_SIZES[format]; this.W = W; this.H = H; this.canvas = document.createElement('canvas'); this.canvas.width = W; this.canvas.height = H; this.g = this.canvas.getContext('2d'); this.t0 = performance.now() - 10000; this.titleK = 0; }
 
   /** stop; resolves with { blob, url, filename } (or null when cancelled) */
   stop(save = true) {
@@ -100,9 +103,9 @@ export class Film {
     // a Kanda's title as the story enters it
     if (o.banner) {
       g.save(); g.textAlign = 'center'; g.shadowColor = 'rgba(20,10,4,.85)'; g.shadowBlur = 18 * s;
-      g.fillStyle = '#fff4de'; g.font = `700 ${(reel ? 70 : 84) * s}px "Cormorant Garamond", serif`; g.fillText(o.banner.name.toUpperCase(), W / 2, H * (reel ? 0.3 : 0.36));
-      g.fillStyle = '#ffd88a'; g.font = `${44 * s}px Kalam, serif`; g.fillText(o.banner.dev, W / 2, H * (reel ? 0.3 : 0.36) + 64 * s);
-      g.shadowBlur = 0; triBand(g, W * 0.32, W * 0.68, H * (reel ? 0.3 : 0.36) + 92 * s, 12 * s, VERM); g.restore();
+      g.fillStyle = '#fff4de'; g.font = `700 ${(reel ? 70 : 84) * s}px "Cormorant Garamond", serif`; g.fillText(o.banner.name.toUpperCase(), W / 2, H * (reel ? 0.3 : 0.74));
+      g.fillStyle = '#ffd88a'; g.font = `${44 * s}px Kalam, serif`; g.fillText(o.banner.dev, W / 2, H * (reel ? 0.3 : 0.74) + 64 * s);
+      g.shadowBlur = 0; triBand(g, W * 0.32, W * 0.68, H * (reel ? 0.3 : 0.74) + 92 * s, 12 * s, VERM); g.restore();
     }
     // the raga, and the mark
     g.shadowColor = 'rgba(20,10,4,.85)'; g.shadowBlur = 6 * s;
