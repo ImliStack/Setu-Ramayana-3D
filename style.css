@@ -245,3 +245,12 @@ body.filming #stage canvas { object-fit: contain; background: #000; }
 #toast { left: 50%; bottom: 24px; translate: -50% 0; z-index: 9; padding: 14px 18px; font-size: 16px; max-width: 92vw; transform: translateY(160%); visibility: hidden; transition: transform .6s var(--ease-paper), visibility 0s .6s; }
 #toast.show { transform: none; visibility: visible; transition: transform .6s var(--ease-paper), visibility 0s; }
 #toast a { color: var(--verm); font-weight: 700; }
+
+/* ---- a Kanda's title drops in like a paper banner when the story enters it ---- */
+#kanda { position: fixed; left: 50%; top: 32%; translate: -50% 0; z-index: 4; pointer-events: none; text-align: center; transform-origin: 50% 0; transform: perspective(800px) rotateX(-90deg); opacity: 0; transition: transform .9s var(--ease-paper), opacity .4s; }
+#kanda.show { transform: perspective(800px) rotateX(0); opacity: 1; }
+#kanda b { display: block; font: 700 clamp(34px, 5.2vw, 64px)/1 'Cormorant Garamond', serif; letter-spacing: .14em; text-transform: uppercase; color: #fff4de; text-shadow: 0 2px 14px rgba(20,10,4,.8); }
+#kanda span { display: block; margin-top: 8px; font: 400 clamp(22px, 3vw, 34px) Kalam, serif; color: #ffd88a; text-shadow: 0 2px 10px rgba(20,10,4,.8); }
+#kanda::after { content: ''; display: block; width: 46%; height: 8px; margin: 14px auto 0; background: linear-gradient(135deg, var(--verm) 25%, transparent 25%) 0 0/11px 8px repeat-x, linear-gradient(225deg, var(--verm) 25%, transparent 25%) 0 0/11px 8px repeat-x; }
+body.filming #kanda { visibility: hidden; }
+#tag i { font: italic 500 13px 'Cormorant Garamond', serif; color: var(--ink-2); margin-top: 2px; }

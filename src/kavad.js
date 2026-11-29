@@ -122,7 +122,7 @@ export function createKavad({ scene, renderer, position = new THREE.Vector3(0, 0
   }
 
   // the page: kanda, names, one scene of the story in hand lettering, and a counter
-  function writePage(pair, beat) {
+  function writePage(pair, beat, prog = 1) {
     const { st } = pair, g = pair.page.c.getContext('2d'), w = pair.page.c.width, h = pair.page.c.height;
     g.clearRect(0, 0, w, h); panel(g, w, h, '#f3e6c8', '#c8402a');
     g.textAlign = 'center'; g.fillStyle = '#6a4a32'; g.font = `600 ${Math.round(w * 0.05)}px "Cormorant Garamond", serif`; g.fillText(st.kanda.toUpperCase(), w / 2, h * 0.12);
@@ -130,7 +130,13 @@ export function createKavad({ scene, renderer, position = new THREE.Vector3(0, 0
     g.fillStyle = '#3b2416'; g.font = `700 ${Math.round(w * 0.1)}px "Cormorant Garamond", serif`; g.fillText(st.name, w / 2, h * 0.27);
     g.strokeStyle = '#c8402a'; g.lineWidth = 3; g.beginPath(); g.moveTo(w * 0.3, h * 0.3); g.lineTo(w * 0.7, h * 0.3); g.stroke();
     g.fillStyle = '#3b2416'; g.font = `italic 500 ${Math.round(w * 0.072)}px "Cormorant Garamond", serif`;
-    wrapText(g, st.events[beat], w / 2, h * 0.38, w * 0.76, w * 0.088);
+    {   // the scene writes itself in, letter by letter, as a hand would
+      const words = st.events[beat].split(' '), lines = []; let line = '';
+      for (const wd of words) { const tt = line ? line + ' ' + wd : wd; if (g.measureText(tt).width > w * 0.76 && line) { lines.push(line); line = wd; } else line = tt; }
+      if (line) lines.push(line);
+      let left = Math.floor(st.events[beat].length * Math.min(1, prog * 1.15));
+      lines.forEach((l, i) => { if (left <= 0) return; g.fillText(l.slice(0, left), w / 2 - (left < l.length ? (g.measureText(l).width - g.measureText(l.slice(0, left)).width) / 2 : 0), h * 0.38 + i * w * 0.088); left -= l.length + 1; });
+    }
     const R = st.rasas && RASAS[st.rasas[beat]];
     if (R) { g.fillStyle = R.color; g.beginPath(); g.arc(w * 0.27, h * 0.835 - w * 0.016, w * 0.028, 0, 7); g.fill(); g.strokeStyle = '#3b2416'; g.lineWidth = 1.5; g.stroke(); g.fillStyle = '#6a4a32'; g.font = `600 ${Math.round(w * 0.048)}px "Cormorant Garamond", serif`; g.fillText(`${R.name} · ${R.dev} · ${R.means}`, w * 0.54, h * 0.835); }
     g.fillStyle = '#6a4a32'; g.font = `600 ${Math.round(w * 0.05)}px "Cormorant Garamond", serif`; g.fillText(`${beat + 1} / ${st.events.length}`, w / 2, h * 0.9);
@@ -155,10 +161,11 @@ export function createKavad({ scene, renderer, position = new THREE.Vector3(0, 0
         if (snap) { d.a = [target, target]; d.v = [0, 0]; }
       });
     },
-    page(i, beat) { if (doors[i]) writePage(doors[i], beat); },
+    page(i, beat) { if (doors[i]) { doors[i].anim = { beat, t: 0 }; writePage(doors[i], beat, 0); } },
     goLive(i, seconds = 9) { if (doors[i]) doors[i].live = seconds; },
     lamps(k) { lampMats.forEach((m, j) => { m.opacity = k * (0.8 + 0.2 * Math.sin(performance.now() / 300 + j * 1.7)); }); },
     update(dt) {
+      for (const d of doors) if (d.anim) { d.anim.t += dt; const p = Math.min(1, d.anim.t / 2.2); writePage(d, d.anim.beat, p); if (p >= 1) d.anim = null; }
       for (const d of doors) for (let j = 0; j < 2; j++) {
         const acc = (d.t[j] - d.a[j]) * 55 - d.v[j] * 9.5; d.v[j] += acc * dt; d.a[j] += d.v[j] * dt;   // a door swings with a small overshoot
         const s = j === 0 ? -1 : 1; d.pivots[j].rotation.y = s * d.a[j] * deg;

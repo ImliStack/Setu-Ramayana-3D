@@ -129,14 +129,19 @@ export function epicRoute() {
 }
 
 // ---- the pencil sketch: the page before anything is painted ------------------------------------------------------
-export function sketchPrint(g, W, H, { paper }) {
+// The map is drawn in stages, the order an artist would ink it (the intro animates them one after another):
+export const SKETCH_STAGES = ['sheet', 'border', 'wash', 'rivers', 'coast', 'lanka', 'symbols', 'stations', 'labels', 'title', 'compass'];
+export function sketchPrint(g, W, H, { paper, only = null }) {
   const sx = W / (MAP.x1 - MAP.x0), sz = H / (MAP.z1 - MAP.z0);
   const X = (x) => (x - MAP.x0) * sx, Z = (z) => (z - MAP.z0) * sz;
-  const r = rng(11);
+  const want = (k) => !only || only.includes(k);
+  let r = rng(11);
   // the sheet
+  if (want('sheet')) {
   const pat = g.createPattern(paper, 'repeat');
   g.fillStyle = pat; g.fillRect(0, 0, W, H);
   g.fillStyle = 'rgba(244,232,206,0.55)'; g.fillRect(0, 0, W, H);
+  }
   const pencil = (a = 0.5, w = 1.6) => { g.strokeStyle = `rgba(70,50,36,${Math.min(1, a * 1.45)})`; g.lineWidth = w * sx / 14; g.lineCap = 'round'; g.lineJoin = 'round'; };
   const wobbleLine = (pts, off = 0, jit = 0.6) => {
     g.beginPath();
@@ -144,7 +149,7 @@ export function sketchPrint(g, W, H, { paper }) {
     g.stroke();
   };
   // rivers: two banks and a few flow strokes
-  for (const k in RIVERS) {
+  if (want('rivers')) for (const k in RIVERS) {
     const R = RIVERS[k], n = R.pts.length;
     for (const side of [-1, 1]) {
       pencil(0.55, 2);
@@ -160,34 +165,44 @@ export function sketchPrint(g, W, H, { paper }) {
     for (let i = 3; i < n - 3; i += 5) { const [x, z] = R.pts[i]; g.beginPath(); g.moveTo(X(x - 0.8), Z(z)); g.quadraticCurveTo(X(x), Z(z - 0.4), X(x + 0.8), Z(z)); g.stroke(); }
   }
   // the coast and the sea's wave marks
+  if (want('coast')) {
   pencil(0.6, 2.2);
   g.beginPath(); for (let x = MAP.x0; x <= MAP.x1; x += 0.5) { const p = [X(x), Z(shoreZ(x))]; x === MAP.x0 ? g.moveTo(...p) : g.lineTo(...p); } g.stroke();
   pencil(0.3, 1.2);
   g.beginPath(); for (let x = MAP.x0; x <= MAP.x1; x += 0.5) { const p = [X(x), Z(shoreZ(x) - 1.2)]; x === MAP.x0 ? g.moveTo(...p) : g.lineTo(...p); } g.stroke();
+  }
   // Lanka's outline
+  if (want('lanka')) {
   pencil(0.6, 2.2); g.beginPath();
   for (let a = 0; a <= Math.PI * 2 + 0.01; a += 0.05) {
     let lo = 0, hi = 2; for (let k = 0; k < 18; k++) { const m = (lo + hi) / 2; lankaK(LANKA.x + Math.cos(a) * LANKA.rx * m, LANKA.z + Math.sin(a) * LANKA.rz * m) < 1 ? lo = m : hi = m; }
     const p = [X(LANKA.x + Math.cos(a) * LANKA.rx * lo), Z(LANKA.z + Math.sin(a) * LANKA.rz * lo)]; a ? g.lineTo(...p) : g.moveTo(...p);
   }
   g.stroke();
+  }
   // a faint watercolour wash per land, so the regions read before anything is painted
   const WASH = { kosala: 'rgba(214,196,98,0.16)', forest: 'rgba(110,150,80,0.15)', rocky: 'rgba(196,150,100,0.17)', coast: 'rgba(160,170,90,0.14)', sand: 'rgba(236,206,140,0.2)', sea: 'rgba(70,150,165,0.2)', lanka: 'rgba(220,170,70,0.25)' };
-  for (let gz = MAP.z0; gz < MAP.z1; gz += 1.2) for (let gx = MAP.x0; gx < MAP.x1; gx += 1.2) { const b = biome(gx + 0.6, gz + 0.6); g.fillStyle = riverAt(gx + 0.6, gz + 0.6) ? 'rgba(70,150,165,0.22)' : WASH[b]; g.beginPath(); g.arc(X(gx + 0.6), Z(gz + 0.6), sx * (0.95 + r() * 0.35), 0, Math.PI * 2); g.fill(); }
+  r = rng(12);
+  if (want('wash')) for (let gz = MAP.z0; gz < MAP.z1; gz += 1.2) for (let gx = MAP.x0; gx < MAP.x1; gx += 1.2) { const b = biome(gx + 0.6, gz + 0.6); g.fillStyle = riverAt(gx + 0.6, gz + 0.6) ? 'rgba(70,150,165,0.22)' : WASH[b]; g.beginPath(); g.arc(X(gx + 0.6), Z(gz + 0.6), sx * (0.95 + r() * 0.35), 0, Math.PI * 2); g.fill(); }
   // a Madhubani border: two ink rules with a band of vermilion triangles between them
   const m = sx * 1.1, bw = sx * 1.2;
+  if (want('border')) {
   g.strokeStyle = 'rgba(59,36,22,0.85)'; g.lineWidth = sx * 0.16; g.strokeRect(m, m, W - 2 * m, H - 2 * m); g.lineWidth = sx * 0.08; g.strokeRect(m + bw, m + bw, W - 2 * (m + bw), H - 2 * (m + bw));
   g.fillStyle = 'rgba(200,64,42,0.8)';
   const tri = (x0, y0, x1, y1, inward) => { const n = Math.round(Math.hypot(x1 - x0, y1 - y0) / (sx * 1.0)); for (let i = 0; i < n; i++) { const ax = x0 + (x1 - x0) * i / n, ay = y0 + (y1 - y0) * i / n, bx = x0 + (x1 - x0) * (i + 1) / n, by = y0 + (y1 - y0) * (i + 1) / n; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.lineTo((ax + bx) / 2 + inward[0] * bw * 0.8, (ay + by) / 2 + inward[1] * bw * 0.8); g.fill(); } };
   tri(m, m, W - m, m, [0, 1]); tri(m, H - m, W - m, H - m, [0, -1]); tri(m, m, m, H - m, [1, 0]); tri(W - m, m, W - m, H - m, [-1, 0]);
   for (const [cx, cy] of [[m + bw / 2, m + bw / 2], [W - m - bw / 2, m + bw / 2], [m + bw / 2, H - m - bw / 2], [W - m - bw / 2, H - m - bw / 2]]) { g.fillStyle = '#e2a531'; g.beginPath(); g.arc(cx, cy, bw * 0.7, 0, Math.PI * 2); g.fill(); g.fillStyle = '#c8402a'; g.beginPath(); g.arc(cx, cy, bw * 0.32, 0, Math.PI * 2); g.fill(); }
+  }
   // a compass rose, north up
-  { const cx = X(MAP.x1 - 9), cy = Z(MAP.z0 + 9), R = sx * 4; g.fillStyle = 'rgba(59,36,22,0.8)'; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, L = k % 2 ? R * 0.55 : R; g.beginPath(); g.moveTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L); g.lineTo(cx + Math.cos(a + 0.35) * R * 0.18, cy + Math.sin(a + 0.35) * R * 0.18); g.lineTo(cx + Math.cos(a - 0.35) * R * 0.18, cy + Math.sin(a - 0.35) * R * 0.18); g.fill(); } g.fillStyle = '#c8402a'; g.font = `700 ${Math.round(sx * 1.6)}px Kalam, serif`; g.textAlign = 'center'; g.fillText('N', cx, cy - R - sx * 0.6); }
+  if (want('compass')) { const cx = X(MAP.x1 - 9), cy = Z(MAP.z0 + 9), R = sx * 4; g.fillStyle = 'rgba(59,36,22,0.8)'; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, L = k % 2 ? R * 0.55 : R; g.beginPath(); g.moveTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L); g.lineTo(cx + Math.cos(a + 0.35) * R * 0.18, cy + Math.sin(a + 0.35) * R * 0.18); g.lineTo(cx + Math.cos(a - 0.35) * R * 0.18, cy + Math.sin(a - 0.35) * R * 0.18); g.fill(); } g.fillStyle = '#c8402a'; g.font = `700 ${Math.round(sx * 1.6)}px Kalam, serif`; g.textAlign = 'center'; g.fillText('N', cx, cy - R - sx * 0.6); }
   // the map's title
+  if (want('title')) {
   g.fillStyle = 'rgba(59,36,22,0.85)'; g.textAlign = 'center'; g.font = `italic 600 ${Math.round(sx * 2.3)}px "Cormorant Garamond", Georgia, serif`; g.fillText('The Road of the Ramayana', X(0), Z(MAP.z0 + 4.6));
   g.fillStyle = 'rgba(200,64,42,0.8)'; g.font = `${Math.round(sx * 1.4)}px Kalam, serif`; g.fillText('रामायण मार्ग', X(0), Z(MAP.z0 + 6.6));
+  }
   // little sketched symbols, by the land they stand on
-  for (let i = 0; i < 1500; i++) {
+  r = rng(13);
+  if (want('symbols')) for (let i = 0; i < 1500; i++) {
     const x = MAP.x0 + r() * (MAP.x1 - MAP.x0), z = MAP.z0 + r() * (MAP.z1 - MAP.z0), b = biome(x, z);
     if (riverAt(x, z, 0.8) || STATIONS.some((s) => Math.hypot(s.x - x, s.z - z) < 5.5)) continue;
     const px = X(x), pz = Z(z), u = sx;
@@ -202,16 +217,35 @@ export function sketchPrint(g, W, H, { paper }) {
     g.stroke();
   }
   // stations: a dotted ring and a hand-lettered name
-  for (const s of STATIONS) {
+  if (want('stations')) for (const s of STATIONS) {
     g.save(); g.setLineDash([sx * 0.35, sx * 0.35]); pencil(0.55, 2); g.beginPath(); g.arc(X(s.x), Z(s.z), sx * 3.2, 0, Math.PI * 2); g.stroke(); g.restore();
     g.fillStyle = 'rgba(80,60,44,0.78)'; g.textAlign = 'center';
     g.font = `700 ${Math.round(sx * 1.9)}px Kalam, "Segoe Print", cursive`; g.fillStyle = 'rgba(59,36,22,0.92)'; g.fillText(s.name, X(s.x), Z(s.z) + sx * 5.0);
     g.font = `${Math.round(sx * 1.45)}px Kalam, cursive`; g.fillStyle = 'rgba(176,56,34,0.85)'; g.fillText(s.dev, X(s.x), Z(s.z) + sx * 6.7);
   }
-  for (const k in RIVERS) {
+  if (want('labels')) for (const k in RIVERS) {
     const R = RIVERS[k], [x, z] = R.pts[Math.floor(R.pts.length * 0.12)];
     g.fillStyle = 'rgba(40,90,110,0.85)'; g.font = `italic ${Math.round(sx * 1.5)}px Kalam, cursive`; g.textAlign = 'left'; g.fillText(RIVER_NAMES[k], X(x), Z(z - 2.6));
   }
-  g.fillStyle = 'rgba(40,90,110,0.8)'; g.font = `italic ${Math.round(sx * 1.9)}px Kalam, cursive`; g.textAlign = 'center';
-  g.fillText('the southern sea · दक्षिण सागर', X(-30), Z(34));
+  if (want('labels')) { g.fillStyle = 'rgba(40,90,110,0.8)'; g.font = `italic ${Math.round(sx * 1.9)}px Kalam, cursive`; g.textAlign = 'center';
+  g.fillText('the southern sea · दक्षिण सागर', X(-30), Z(34)); }
+}
+
+/** The intro's reveal: clip the canvas to where a stage's ink has reached at progress p (0..1). */
+export function stageMask(g, stage, p, W, H) {
+  const sx = W / (MAP.x1 - MAP.x0), sz = H / (MAP.z1 - MAP.z0), X = (x) => (x - MAP.x0) * sx, Z = (z) => (z - MAP.z0) * sz;
+  g.beginPath();
+  if (stage === 'border') {   // drawn round the edge, clockwise from the top-left corner
+    const per = 2 * (W + H), L = per * p, b = sx * 3;
+    const seg = (len, f) => Math.max(0, Math.min(len, L - f));
+    let f = 0; g.rect(0, 0, seg(W, f), b); f += W; g.rect(W - b, 0, b, seg(H, f)); f += H;
+    const l3 = seg(W, f); g.rect(W - l3, H - b, l3, b); f += W; const l4 = seg(H, f); g.rect(0, H - l4, b, l4);
+  } else if (stage === 'wash') { g.arc(W / 2, H / 2, Math.hypot(W, H) * 0.55 * p, 0, Math.PI * 2); }
+  else if (stage === 'symbols') { g.rect(0, 0, W, H * p); }
+  else if (stage === 'lanka') { g.arc(X(LANKA.x), Z(LANKA.z), sx * 16 * p, 0, Math.PI * 2); }
+  else if (stage === 'compass') { g.arc(X(MAP.x1 - 9), Z(MAP.z0 + 9), sx * 7 * p, 0, Math.PI * 2); }
+  else if (stage === 'stations') {   // one place after another, in story order
+    const n = STATIONS.length; STATIONS.forEach((s, i) => { const q = Math.min(1, Math.max(0, p * n - i * 0.8)); if (q > 0) { g.moveTo(X(s.x) + sx * 9 * q, Z(s.z) + sx * 2.5); g.arc(X(s.x), Z(s.z) + sx * 2.5, sx * 9 * q, 0, Math.PI * 2); } });
+  } else { g.rect(0, 0, W * p, H); }   // rivers, coast, labels, title: west to east, the way the rivers flow
+  g.clip();
 }

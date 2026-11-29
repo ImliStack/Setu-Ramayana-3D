@@ -20,7 +20,7 @@ No install, no build step.
 
 **[▶ Open the live app](https://setu-ramayana-3d.imlistack.workers.dev)**
 
-[The idea](#-the-idea) · [Features](#-features) · [Kavad mode](#-kavad-mode) · [Rasa & raga](#-rasa-and-raga) · [Make a film](#-make-a-film) · [The story](#-the-story) · [Crafts](#-four-crafts) · [Quick start](#-quick-start) · [How it works](#-how-it-works) · [Roadmap](#-roadmap)
+[The idea](#-the-idea) · [Features](#-features) · [Kavad mode](#-kavad-mode) · [Rasa & raga](#-rasa-and-raga) · [Make a film](#-make-a-film) · [A living world](#-a-living-world) · [The story](#-the-story) · [Crafts](#-four-crafts) · [Quick start](#-quick-start) · [How it works](#-how-it-works) · [Roadmap](#-roadmap)
 
 <br />
 
@@ -169,6 +169,18 @@ The rasa tints the light toward its colour (rose for love, blue for compassion, 
 
 It records in real time, so keep the tab open and in front. The approach follows [mg-styles-15](https://github.com/Vincentwei1021/mg-styles-15) and [HyperFrames](https://github.com/heygen-com/hyperframes) (pages that are films), done in the browser with `canvas.captureStream()` and `MediaRecorder`.
 
+## ✦ A living world
+
+Ideas taken from the reference repos ([papercraft](https://github.com/xikhar/papercraft), [diorama](https://github.com/educlopez/diorama), [anidoodle](https://github.com/alexgreensh/anidoodle), [mg-styles-15](https://github.com/Vincentwei1021/mg-styles-15)) and made the epic's own:
+
+- **The map inks itself in.** On the first screen the map is drawn in the order an artist works: the border, then the watercolour washes, the rivers flowing west to east, the coast, Lanka, the little sketched trees and hills, the ten places one after another in story order, the labels, the title and the compass.
+- **Every land has its weather** (the papercraft kit's `paper-life`): marigold petals drift over Kosala, leaves fall in the Dandaka forest, the monsoon rains at Kishkindha (where the epic waits out the rains), mist lies on the rivers at dawn, fireflies come out at night, cloud shadows slide over the land by day, and paper butterflies and pollen hang in the air.
+- **Creatures with a behaviour:** deer are shy and bound away when Rama comes near, cows and elephants graze, peacocks wander, monkeys hop about; smoke curls from the chimneys of the houses that have risen.
+- **Tap anything and it acts** (diorama's tap-to-trigger). Hover shows its name and what a tap does: break Shiva's bow, send the golden deer running, let Guha's boat cross the Ganga, make Hanuman leap, light a diya, bring Ravana down, make a peacock dance, open a lotus, shake a tree for its fruit, ring the temple bell, or call down a shower of flowers over the palace.
+- **A camera shot for every scene** (cue sheets after mg-styles-15), chosen by its rasa: a slow push-in for love, a happy orbit for joy, low and close for compassion, a tight tremor for fury, a crane up for courage, a rising orbit for wonder, wide and still for peace; and shots written by hand for the bow breaking, Hanuman's leap across the ocean, the Setu over the water, the Sanjeevani mountain and Ravana's fall.
+- **Each Kanda's title drops in** like a paper banner as the story enters it, in English and Devanagari (and into films too).
+- **The Kavad's pages write themselves**, letter by letter, as each scene begins; your drawn path is laid as a tapered brush stroke.
+
 ## ✦ The story
 
 | Kanda | Place | Scenes |
@@ -241,6 +253,7 @@ src/pieces.js       every piece: trees, animals, houses, temples, figures, ships
 src/film.js         make a film: film-size rendering, the story drawn into each frame, MediaRecorder with the music
 src/kavad.js        Kavad mode: the painted box, crest, door pairs on hinges, live windows, story pages, the shrine
 src/styles.js       the four crafts: procedural textures, material variants, rounded geometry, wool shells
+src/life.js         the living world: regional weather, flyers, mist, cloud shadows, critters, chimney smoke, bursts
 src/audio.js        ragas by the hour, rasa phrases, harp, tanpura drone, bells, paper flaps and button ticks
 lib/                the papercraft kit (MIT, xikhar/papercraft): paper, cards, hinges, springs, lens, sound
 docs/               logo and screenshots

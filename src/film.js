@@ -97,6 +97,13 @@ export class Film {
       });
     }
 
+    // a Kanda's title as the story enters it
+    if (o.banner) {
+      g.save(); g.textAlign = 'center'; g.shadowColor = 'rgba(20,10,4,.85)'; g.shadowBlur = 18 * s;
+      g.fillStyle = '#fff4de'; g.font = `700 ${(reel ? 70 : 84) * s}px "Cormorant Garamond", serif`; g.fillText(o.banner.name.toUpperCase(), W / 2, H * (reel ? 0.3 : 0.36));
+      g.fillStyle = '#ffd88a'; g.font = `${44 * s}px Kalam, serif`; g.fillText(o.banner.dev, W / 2, H * (reel ? 0.3 : 0.36) + 64 * s);
+      g.shadowBlur = 0; triBand(g, W * 0.32, W * 0.68, H * (reel ? 0.3 : 0.36) + 92 * s, 12 * s, VERM); g.restore();
+    }
     // the raga, and the mark
     g.shadowColor = 'rgba(20,10,4,.85)'; g.shadowBlur = 6 * s;
     if (o.raga) { g.textAlign = 'center'; g.fillStyle = '#ffd88a'; g.font = `${28 * s}px Kalam, serif`; g.fillText(o.raga.dev, W / 2, H - (reel ? 150 : 66) * s); g.fillStyle = 'rgba(255,244,222,.92)'; g.font = `italic 500 ${24 * s}px "Cormorant Garamond", serif`; g.fillText(o.raga.text, W / 2, H - (reel ? 116 : 34) * s); }
