@@ -398,6 +398,7 @@ export const FIGURES = {
   agastya: { skin: '#c4925f', cloth: '#e8b22e', sash: C.vermilion, crown: null, beard: '#f3efe6', staff: true, topknot: true },
   angada: { skin: '#d08a40', cloth: '#3f8a5a', sash: C.gold, crown: C.gold, tail: true, mace: true },
   mandodari: { skin: '#e0b48a', cloth: C.indigo, sash: C.gold, crown: C.gold, sari: true },
+  vali: { skin: '#9a5a2a', cloth: C.maroon, sash: C.gold, crown: C.gold, tail: true, mace: true, beard: '#5a3a1a' },   // Sugriva's elder brother: darker, bearded, a king's mace
 };
 export function figure(id, seed = 1) {
   const F = FIGURES[id], H = 2.5;
@@ -458,3 +459,6 @@ export function figure(id, seed = 1) {
     }, { depth: 0.6 });
   }, { seed, ppu: 110, contact: { amount: 0.08, height: 0.2 } }));
 }
+
+// the cutting tools, for the scene pop-ups (tableau.js)
+export const cut = { card, ell, poly, rect, circ, borderTri, dots, wrap };

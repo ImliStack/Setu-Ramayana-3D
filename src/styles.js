@@ -205,9 +205,9 @@ export function applyStyle(roots, style, { role = () => 'piece' } = {}) {
         const sh = new THREE.Mesh(shellGeometry(o.geometry, 0.035 * k), Array.isArray(orig) ? orig.map((m) => variant(m, 'woolShell' + k, rl)) : variant(orig, 'woolShell' + k, rl));
         sh.userData.shell = true; sh.userData.noStyle = true; sh.castShadow = false; sh.receiveShadow = true; o.add(sh);
       }
-    } else if (S.shells && rl === 'ground' && o.geometry.type === 'ShapeGeometry') {
-      // knitted ground: one fuzz layer just above each patch
-      const sh = new THREE.Mesh(o.geometry, variant(orig, 'woolShell1', rl)); sh.position.y = 0.025; sh.userData.shell = true; sh.userData.noStyle = true; o.add(sh);
+    } else if (S.shells && rl === 'ground' && (o.userData.flatGeo || o.geometry.type === 'ShapeGeometry')) {
+      // knitted ground: one fuzz layer just above each patch's top face
+      const sh = new THREE.Mesh(o.userData.flatGeo || o.geometry, variant(Array.isArray(orig) ? orig[0] : orig, 'woolShell1', rl)); sh.position.y = 0.025; sh.userData.shell = true; sh.userData.noStyle = true; o.add(sh);
     }
   }
 }

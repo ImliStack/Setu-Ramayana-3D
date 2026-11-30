@@ -131,10 +131,10 @@ export function createKavad({ scene, renderer, position = new THREE.Vector3(0, 0
     g.strokeStyle = '#c8402a'; g.lineWidth = 3; g.beginPath(); g.moveTo(w * 0.3, h * 0.3); g.lineTo(w * 0.7, h * 0.3); g.stroke();
     g.fillStyle = '#3b2416'; g.font = `italic 500 ${Math.round(w * 0.072)}px "Cormorant Garamond", serif`;
     {   // the scene writes itself in, letter by letter, as a hand would
-      const words = st.events[beat].split(' '), lines = []; let line = '';
+      const text = st.textOf ? st.textOf(beat) : st.events[beat], words = text.split(' '), lines = []; let line = '';
       for (const wd of words) { const tt = line ? line + ' ' + wd : wd; if (g.measureText(tt).width > w * 0.76 && line) { lines.push(line); line = wd; } else line = tt; }
       if (line) lines.push(line);
-      let left = Math.floor(st.events[beat].length * Math.min(1, prog * 1.15));
+      let left = Math.floor(text.length * Math.min(1, prog * 1.15));
       lines.forEach((l, i) => { if (left <= 0) return; g.fillText(l.slice(0, left), w / 2 - (left < l.length ? (g.measureText(l).width - g.measureText(l.slice(0, left)).width) / 2 : 0), h * 0.38 + i * w * 0.088); left -= l.length + 1; });
     }
     const R = st.rasas && RASAS[st.rasas[beat]];

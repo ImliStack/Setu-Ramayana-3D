@@ -45,6 +45,7 @@ export class Song {
   pluck(midi, { vel = 0.16, pan = 0 } = {}) { if (!this.ctx || this.muted) return; scheduleHarpPluck(this.ctx, this.bus, midi, this.ctx.currentTime + 0.01, { vel, pan, dur: 1.8 }); }
   bell(midi, vel = 0.12) { if (!this.ctx || this.muted) return; scheduleWarmBell(this.ctx, this.bus, midi, this.ctx.currentTime + 0.02, { vel, dur: 3 }); }
   flap(o) { this.sfx.flap(o); }
+  duck(on) { if (this.ctx) this.bus.gain.setTargetAtTime(on ? 0.4 : 1, this.ctx.currentTime, on ? 0.15 : 0.6); }   // the music steps back while the storyteller speaks
   phrase(rasa) {   // the mood of a scene, sung once in the current raga
     const P = PHRASES[rasa]; if (!P || !this.ctx || this.muted) return;
     const [steps, gap, vel] = P, t0 = this.ctx.currentTime + 0.25;

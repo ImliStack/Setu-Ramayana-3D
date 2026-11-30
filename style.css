@@ -276,3 +276,37 @@ body:is([data-phase="journey"], [data-phase="kavad"]) #hint { bottom: 128px; }
   #playbar .btn.push > .p-front { height: 38px; padding: 0 10px; } #playbar .btn.icon.push > .p-front { width: 38px; }
   #playbar #btn-pause > .p-front { min-width: 0; } #playbar #btn-view .lbl { display: none; }
 }
+
+/* the storyteller */
+.voices { margin-top: 10px; }
+.craft i.v { background: none; display: inline-grid; place-items: center; font: 700 12px/1 'Cormorant Garamond', 'Noto Sans Devanagari', serif; font-style: normal; box-shadow: inset 0 0 0 1.5px rgba(59,36,22,.35); }
+.craft[aria-checked="true"] i.v { box-shadow: inset 0 0 0 1.5px currentColor; }
+#btn-voice .vb { position: relative; display: grid; place-items: center; width: 28px; height: 24px; }
+#btn-voice svg { width: 28px; height: 24px; }
+#btn-voice .vb b { position: absolute; left: 0; right: 0; top: 3.5px; height: 13.5px; display: grid; place-items: center; font: 700 10.5px/1 'Cormorant Garamond', serif; letter-spacing: .06em; }
+#btn-voice .vb b:lang(hi) { font: 600 11px/1 'Noto Sans Devanagari', 'Kohinoor Devanagari', sans-serif; letter-spacing: 0; top: 3px; }
+#btn-voice.off > .p-front { color: rgba(59,36,22,.45); }
+#caption p:lang(hi), #caption p { font-feature-settings: normal; }
+
+/* intro: the two pickers line up, the card always fits the screen */
+.crafts-label { min-width: 64px; }
+.film-link > .p-front { display: inline-flex; align-items: center; gap: 8px; }
+.film-link svg { width: 18px; height: 18px; flex: none; }
+#intro { max-height: calc(100dvh - 32px); overflow-y: auto; scrollbar-width: none; }
+@media (max-height: 820px) {
+  .lede { margin-bottom: 14px; font-size: 16.5px; }
+  .choice { padding: 10px 14px; } .choice .ico { width: 42px; height: 42px; } .choice .txt b { font-size: 19px; }
+  .crafts { margin-top: 12px; } .voices { margin-top: 8px; } .prep { margin-top: 12px; }
+}
+#playbar #btn-speed > .p-front { font: 700 17px 'Cormorant Garamond', serif; font-variant-numeric: lining-nums; }
+body:is([data-phase="journey"], [data-phase="kavad"]) #hint { white-space: nowrap; max-width: none; }
+@media (max-width: 720px) { body:is([data-phase="journey"], [data-phase="kavad"]) #hint { white-space: normal; max-width: 86vw; } }
+/* phones: the welcome card sits below the brand chip, each picker is one tidy row under its label */
+@media (max-width: 720px) {
+  #intro { top: 76px; translate: -50% 0; max-height: calc(100dvh - 88px); }
+  .crafts { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 6px; }
+  .voices { grid-template-columns: repeat(3, auto); }
+  .crafts-label { grid-column: 1 / -1; margin: 0; }
+  .craft.push > .p-front { padding: 5px 10px 5px 6px; font-size: 14px; gap: 5px; }
+  .craft i { width: 16px; height: 16px; }
+}

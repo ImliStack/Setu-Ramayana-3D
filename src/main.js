@@ -5,13 +5,15 @@ import * as THREE from 'three';
 import { rng } from '../lib/paperkit-2d.js';
 import { paperTextures, paperMaterial, paperLights, enableSoftShadows, fitShadow, PaperPost, hinge } from '../lib/paperkit-3d.js';
 import { windSway } from '../lib/paper-motion.js';
-import { RASAS, MAP, RIVERS, STATIONS, HOMECOMING, biome, isWater, riverAt, inSea, epicRoute, sketchPrint, BIOME_NAMES, SKETCH_STAGES, stageMask } from './world.js';
-import { KINDS, LANDMARKS, figure, bird, setPaper } from './pieces.js';
+import { RASAS, MAP, RIVERS, STATIONS, HOMECOMING, PUSHPAKA, biome, isWater, riverAt, inSea, epicRoute, sketchPrint, BIOME_NAMES, SKETCH_STAGES, stageMask } from './world.js';
+import { KINDS, LANDMARKS, FIGURES, figure, bird, setPaper } from './pieces.js';
 import { Song, noteFor, RAGAS, ragaFor, setScale } from './audio.js';
 import { createKavad, KAVAD } from './kavad.js';
 import { createWorldLife } from './life.js';
 import { Film, FILM_SIZES, filmSupported } from './film.js';
 import { STYLES, applyStyle, glowTargets, environmentFor, feltMaterial } from './styles.js';
+import { Narrator, VOICES } from './narrator.js';
+import { buildTableau, warmNext, TABLEAUX } from './tableau.js';
 
 const $ = (id) => document.getElementById(id);
 const $$ = (sel) => document.querySelectorAll(sel);
@@ -84,20 +86,34 @@ function waterTexture() {
 }
 let waterMat, sandMat;
 const matCache = new Map();
-const tileMat = (color) => { if (!matCache.has(color)) matCache.set(color, paperMaterial({ color, map: paper.map, normalMap: paper.normalMap, normalScale: 0.5 })); return matCache.get(color); };
+const tileMat = (color) => { if (!matCache.has(color)) matCache.set(color, paperMaterial({ color, map: paper.map, normalMap: paper.normalMap, normalScale: 0.75 })); return matCache.get(color); };
+const edgeCache = new Map();
+function edgeMat(mat) {   // the cut edge of a coloured sheet: paler, where the fibre core shows through the dye
+  if (!edgeCache.has(mat)) edgeCache.set(mat, paperMaterial({ color: '#' + mat.color.clone().lerp(new THREE.Color('#fff3dc'), 0.55).getHexString(), normalMap: paper.normalMap, normalScale: 0.4 }));
+  return edgeCache.get(mat);
+}
 const drops = [];
-function polyMesh(pts, mat, y) {
-  const geo = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)))); geo.rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(geo, mat); m.position.y = y; m.receiveShadow = true; m.visible = false; m.userData.role = 'ground'; return m;
+/** a sheet of card cut to an outline, lying on the page: its top at y, a real thickness, a pale cut edge, a shadow */
+function polyMesh(pts, mat, y, thick = 0.03) {
+  const shape = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false, curveSegments: 1 }); geo.rotateX(-Math.PI / 2);
+  const flat = new THREE.ShapeGeometry(shape); flat.rotateX(-Math.PI / 2); flat.translate(0, thick, 0);   // the top face alone (wool's knit layer)
+  const m = new THREE.Mesh(geo, [mat, edgeMat(mat)]); m.position.y = y - thick; m.receiveShadow = true; m.castShadow = true; m.visible = false;
+  m.userData.role = 'ground'; m.userData.flatGeo = flat; return m;
+}
+/** a hand-cut outline: a soft, lopsided round with the small facets scissors leave */
+function cutOutline(r, rad, n = 22) {
+  const ph = r() * 6.28, h2 = r() * 6.28, h3 = r() * 6.28, a2 = 0.07 + r() * 0.07, a3 = 0.04 + r() * 0.05, pts = [];
+  for (let k = 0; k < n; k++) { const a = ph + k / n * Math.PI * 2, rr = rad * (1 + a2 * Math.sin(2 * a + h2) + a3 * Math.sin(3 * a + h3) + (r() - 0.5) * 0.04); pts.push([Math.cos(a) * rr, Math.sin(a) * rr]); }
+  return pts;
 }
 function buildPatches() {
   const r = rng(21), cell = 3.4; let i = 0;
   for (let gz = MAP.z0 + 1; gz < MAP.z1; gz += cell) for (let gx = MAP.x0 + 1; gx < MAP.x1; gx += cell) {
     const cx = gx + (r() - 0.5) * 1.4, cz = gz + (r() - 0.5) * 1.4, b = biome(cx, cz);
-    const n = 9, rad = 2.3 + r() * 0.5, ph = r() * 6.28, pts = [];
-    for (let k = 0; k < n; k++) { const a = ph + k / n * Math.PI * 2, rr = rad * (0.85 + r() * 0.3); pts.push([Math.cos(a) * rr, Math.sin(a) * rr]); }
+    const pts = cutOutline(r, 2.3 + r() * 0.5);
     const cols = TILE_COLORS[b], mat = cols ? tileMat(cols[Math.floor(r() * cols.length)]) : waterMat;
-    const m = polyMesh(pts, mat, 0.03 + (i++ % 9) * 0.004); m.position.x = cx; m.position.z = cz; scene.add(m);
+    const m = polyMesh(pts, mat, 0.03 + (i++ % 8) * 0.0055); m.position.x = cx; m.position.z = cz; scene.add(m);
     drops.push({ x: cx, z: cz, mesh: m, t: -1, y: m.position.y, spin: (r() - 0.5) * 2 });
   }
   for (const k in RIVERS) {
@@ -105,10 +121,10 @@ function buildPatches() {
     const side = (i, s, pad) => { const [ax, az] = P[Math.max(0, i - 1)], [bx, bz] = P[Math.min(n - 1, i + 1)], L = Math.hypot(bx - ax, bz - az) || 1; const hw = (R.hw(i / (n - 1)) + pad) * s; return [P[i][0] - (bz - az) / L * hw, P[i][1] + (bx - ax) / L * hw]; };
     for (let i = 0; i < n - 1; i += 3) {
       const ids = []; for (let q = i; q <= Math.min(n - 1, i + 4); q++) ids.push(q);
-      for (const [pad, mat, y] of [[0.7, sandMat, 0.075], [0, waterMat, 0.09]]) {
+      for (const [pad, mat, y, th] of [[0.7, sandMat, 0.075, 0.02], [0, waterMat, 0.09, 0.012]]) {
         const pts = [...ids.map((q) => side(q, 1, pad)), ...[...ids].reverse().map((q) => side(q, -1, pad))];
-        const m = polyMesh(pts, mat, y); scene.add(m);
-        const [mx, mz] = P[Math.min(n - 1, i + 2)]; drops.push({ x: mx, z: mz, mesh: m, t: -1, y, spin: 0, flow: true });
+        const m = polyMesh(pts, mat, y, th); scene.add(m);
+        const [mx, mz] = P[Math.min(n - 1, i + 2)]; drops.push({ x: mx, z: mz, mesh: m, t: -1, y: m.position.y, spin: 0, flow: true });
       }
     }
   }
@@ -121,7 +137,7 @@ async function cutPaper(onProgress) {
   const jobs = [];
   for (const [k, n] of PLAN) for (let v = 0; v < n; v++) jobs.push(() => { (protos[k] ||= []).push(KINDS[k](rng(100 + v * 31 + k.length), v + 1)); });
   jobs.push(() => { protos.goldenDeer = [KINDS.deer(rng(7), 9, true)]; });
-  for (const id of ['rama', 'sita', 'lakshmana', 'hanuman', 'shabari', 'guha', 'sitaCaptive', 'dasharatha', 'kaikeyi', 'manthara', 'janaka', 'vishwamitra', 'parashurama', 'bharata', 'shurpanakha', 'ravana', 'sugriva', 'jambavan', 'vibhishana', 'kumbhakarna', 'indrajit', 'nala', 'kausalya', 'shatrughna', 'bharadwaja', 'agastya', 'angada', 'mandodari']) jobs.push(() => { protos[id] = [figure(id, 3)]; });
+  for (const id of ['rama', 'sita', 'lakshmana', 'hanuman', 'shabari', 'guha', 'sitaCaptive', 'dasharatha', 'kaikeyi', 'manthara', 'janaka', 'vishwamitra', 'parashurama', 'bharata', 'shurpanakha', 'ravana', 'sugriva', 'jambavan', 'vibhishana', 'kumbhakarna', 'indrajit', 'nala', 'kausalya', 'shatrughna', 'bharadwaja', 'agastya', 'angada', 'mandodari', 'vali']) jobs.push(() => { protos[id] = [figure(id, 3)]; });
   for (const k of ['palace', 'gopuram', 'sandals', 'bow', 'pushpaka', 'jatayu']) jobs.push(() => { protos[k] = [LANDMARKS[k](1)]; });
   jobs.push(() => { protos.effigy = [LANDMARKS.ravana(1)]; });
   jobs.push(() => { protos.lankaTower = [LANDMARKS.lankaTower(1, 6), LANDMARKS.lankaTower(2, 8), LANDMARKS.lankaTower(3, 5)]; });
@@ -186,8 +202,64 @@ function ribbon(pts, w0, y, brush = false) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 const ink = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#b23a22', transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false })); ink.renderOrder = 2; scene.add(ink);
-const trailMat = paperMaterial({ color: '#ead39c', map: paper.map, normalMap: paper.normalMap, side: THREE.DoubleSide });
+const trailMat = paperMaterial({ color: '#e59a3e', map: paper.map, normalMap: paper.normalMap, normalScale: 0.6, side: THREE.DoubleSide });   // the road walked: saffron paper laid over the kraft
 let trail = null;
+// ---- the road: a raised strip of torn kraft card with a pale cut edge and a cream stitch down the middle -----------
+const ROAD_H = 0.14;
+const roadMats = [paperMaterial({ color: '#b07a40', map: paper.map, normalMap: paper.normalMap, normalScale: 0.9 }), paperMaterial({ color: '#f1e2c2', normalMap: paper.normalMap, normalScale: 0.4 })];
+const stitchMat = paperMaterial({ color: '#fbf3e2' });
+const road = new THREE.Group(); scene.add(road);
+const hash = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+function roadRuns(pts) {   // the road breaks where it crosses water: the boat and the Setu carry them there
+  const runs = []; let cur = [];
+  for (const p of pts) { if (isWater(p[0], p[1], 0.2)) { if (cur.length > 2) runs.push(cur); cur = []; } else cur.push(p); }
+  if (cur.length > 2) runs.push(cur); return runs;
+}
+function ribbonRuns(runs, w, y) {   // several ribbons in one geometry (the walked road, broken at the water)
+  const pos = [], idx = [];
+  for (const run of runs) { const g = ribbon(run, w, y), o = pos.length / 3; pos.push(...g.attributes.position.array); for (const i of g.index.array) idx.push(i + o); g.dispose(); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+function roadStrip(pts, w, k0) {   // one run: a top face and two cut walls, each edge torn a little differently
+  const top = [], tuv = [], wall = [], n = pts.length;
+  const L = [], R = [];
+  for (let i = 0; i < n; i++) {
+    const [ax, az] = pts[Math.max(0, i - 1)], [bx, bz] = pts[Math.min(n - 1, i + 1)], len = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / len, nz = (bx - ax) / len;
+    const taper = Math.min(1, Math.min(i, n - 1 - i) / 3 + 0.35), k = k0 + i;
+    const wl = w / 2 * taper * (1 + 0.07 * Math.sin(k * 1.9) + 0.09 * (hash(k) - 0.5)), wr = w / 2 * taper * (1 + 0.07 * Math.sin(k * 1.3 + 2) + 0.09 * (hash(k + 999) - 0.5));
+    L.push([pts[i][0] + nx * wl, pts[i][1] + nz * wl]); R.push([pts[i][0] - nx * wr, pts[i][1] - nz * wr]);
+  }
+  for (let i = 0; i < n - 1; i++) {
+    const a = L[i], b = R[i], c = L[i + 1], d = R[i + 1];
+    for (const [x, z] of [a, b, c, b, d, c]) { top.push(x, ROAD_H, z); tuv.push(x, -z); }
+    for (const [p, q, flip] of [[a, c, false], [b, d, true]]) {   // the walls face outward
+      const v = [[p, 0], [p, ROAD_H], [q, 0], [p, ROAD_H], [q, ROAD_H], [q, 0]];
+      for (const [[x, z], y] of flip ? v.reverse() : v) wall.push(x, y, z);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([...top, ...wall], 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([...tuv, ...new Array(wall.length / 3 * 2).fill(0)], 2));
+  g.addGroup(0, top.length / 3, 0); g.addGroup(top.length / 3, wall.length / 3, 1); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, roadMats); m.castShadow = m.receiveShadow = true; return m;
+}
+function stitches(pts) {   // a dashed cream stitch: short slips of paper every 0.75 units along the middle
+  const pos = [], n = pts.length; let acc = 0;
+  for (let i = 1; i < n - 1; i++) {
+    const [ax, az] = pts[i - 1], [bx, bz] = pts[i + 1], len = Math.hypot(bx - ax, bz - az) || 1, tx = (bx - ax) / len, tz = (bz - az) / len;
+    acc += Math.hypot(pts[i][0] - ax, pts[i][1] - az) / 2; if (acc < 0.75) continue; acc = 0;
+    const [x, z] = pts[i], hl = 0.17, hw = 0.035, y = ROAD_H + 0.012;
+    const c = [[x - tx * hl + tz * hw, z - tz * hl - tx * hw], [x + tx * hl + tz * hw, z + tz * hl - tx * hw], [x + tx * hl - tz * hw, z + tz * hl + tx * hw], [x - tx * hl - tz * hw, z - tz * hl + tx * hw]];
+    for (const k of [0, 2, 1, 0, 3, 2]) pos.push(c[k][0], y, c[k][1]);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+  return new THREE.Mesh(g, stitchMat);
+}
+function buildRoad(pts) {
+  for (const m of [...road.children]) { m.geometry.dispose(); road.remove(m); }
+  if (!pts || pts.length < 3) return;
+  let k = 0; for (const run of roadRuns(pts)) { road.add(roadStrip(run, 1.4, k)); road.add(stitches(run)); k += run.length; }
+}
 
 // ---- the world placed along a path --------------------------------------------------------------------------------
 const world = new THREE.Group(); scene.add(world);
@@ -271,7 +343,7 @@ function placeWorld() {
     if (st.id === 'jatayu') { L('jatayu', 0.5, -2.5, { scale: 1.15 }); L('rock', -3, -1.5); L('rock', 3.5, -1); }
     if (st.id === 'pampa') {
       const pts = []; for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; pts.push([st.x - 3 + Math.cos(a) * 3.2 * (1 + 0.08 * Math.sin(a * 3)), st.z - 2.4 + Math.sin(a) * 2.2]); }
-      pond = polyMesh(pts, waterMat, 0.1); world.add(pond); drops.push({ x: st.x - 3, z: st.z - 2.4, mesh: pond, t: -1, y: 0.1, spin: 0, flow: true, temp: true });
+      pond = polyMesh(pts, waterMat, 0.1, 0.015); world.add(pond); drops.push({ x: st.x - 3, z: st.z - 2.4, mesh: pond, t: -1, y: pond.position.y, spin: 0, flow: true, temp: true });
       for (const [dx, dz] of [[-4.5, -2.5], [-2, -3], [-3.2, -1.4]]) L('lotus', dx, dz, { y: 0.1, size: 0.25 });
       L('shabari', 1.8, -0.6, { scale: 1.3 }); L('hut', 4, -2.5, { yaw: -0.3 }); L('bush', 3.2, 0.8);
     }
@@ -367,6 +439,7 @@ function updateCamera(dt, t) {
     W.target.set((ax * 2 + bx) / 3, 0.8, (az * 2 + bz) / 3); W.az = Math.sin(t * 0.05) * 0.28 + cam.userAz; W.pitch = 40; W.dist = 36 * cam.userZoom;
     const shot = sceneShot();
     if (shot) { if (shot.target && shot.target[0] != null) W.target.set(shot.target[0], 0.8, shot.target[1]); W.az = shot.az + cam.userAz; W.pitch = shot.pitch; W.dist = shot.dist * cam.userZoom; if (shot.shake) { W.target.x += Math.sin(t * 23) * shot.shake; W.target.z += Math.cos(t * 19) * shot.shake; } }
+    if (tab && tab.center) { const fa = tab.group.rotation.y; W.target.copy(tab.center); W.az = fa + THREE.MathUtils.clamp(W.az - fa, -0.32, 0.32); W.pitch = THREE.MathUtils.clamp(W.pitch, 14, 24); W.dist = THREE.MathUtils.clamp(W.dist, 33, 40) * cam.userZoom; }   // frame the scene's page, the travellers in front of it
   } else if (cam.mode === 'pushpaka' && pushpaka) {
     W.target.copy(pushpaka.node.position).setY(3); W.az = Math.sin(t * 0.08) * 0.35 + cam.userAz; W.pitch = 36; W.dist = 48 * cam.userZoom;
   } else if (cam.mode === 'kavad' && kavad) {
@@ -388,6 +461,17 @@ function updateCamera(dt, t) {
 
 // ---- state machine: intro -> draw -> ready -> journey -> return -> end --------------------------------------------
 const song = new Song();
+// ---- the storyteller: every scene told aloud, in English or Hindi (OmniVoice recordings; the browser's voice if missing)
+const narr = new Narrator(song); narr.load();
+// the voice is always a woman telling it in Hindi (or silence); the captions and Kavad pages are English or Hindi
+let textLang = 'en';
+try { const v = localStorage.getItem('setu-voice'), t = localStorage.getItem('setu-text'); narr.lang = v === 'off' ? 'off' : 'hi'; textLang = t === 'hi' || (!t && v === 'hi') ? 'hi' : 'en'; } catch {}
+for (const s of STATIONS) s.textOf = (i) => (textLang === 'hi' && s.hi ? s.hi[i] : s.events[i]);
+const textOf = (c) => (textLang === 'hi' && c.hi ? c.hi : c.line);
+const spoken = (st, i) => (st.hi ? st.hi[i] : st.events[i]);   // what the storyteller says: always the Hindi line
+/** how long a scene holds: long enough to read it, and never shorter than the storyteller takes to tell it */
+function beatTime(st, i) { return Math.max(readTime({ line: st.events[i] }), narr.duration(`${st.id}-${i}`, spoken(st, i)) + 0.8); }
+function tell(key, text) { return state.fixedDt && !state.voiceInFilm ? 0 : narr.say(key, text); }
 let savedLabels = true; try { savedLabels = localStorage.getItem('setu-labels') !== 'off'; } catch {}
 const state = { labels: savedLabels, beats: null, carry: null, style: 'paper', phase: 'loading', S: 0, speed: 1, paused: false, pause: 0, notes: [], noteIdx: 0, t: 0, bloomR: 0, raw: [], pushS: 0, leap: null, endAt: 0, epic: false };
 const BASE_SPEED = 4.4;
@@ -467,7 +551,7 @@ function finishDrawing() {
 function adoptPath(raw, notes) {
   PATH = makePath(raw);
   state.notes = notes.map((n) => { const p = raw[Math.min(raw.length - 1, n.at)]; return { s: nearestS(p[0], p[1])[1], deg: n.deg }; }).sort((a, b) => a.s - b.s);
-  ink.geometry.dispose(); ink.geometry = ribbon(PATH.pts, 0.7, 0.35, true);
+  ink.geometry.dispose(); ink.geometry = new THREE.BufferGeometry(); buildRoad(PATH.pts);   // the brush stroke becomes a paper road
   placeWorld();
   history.replaceState(null, '', '#p=' + encodePath(raw));
   const v = stationsOnPath.length;
@@ -492,7 +576,7 @@ function toDraw() {
   const m = $('draw-msg'); m.classList.remove('warn'); m.innerHTML = 'Press and drag. Start in the north at <b>Mithila</b> or <b>Ayodhya</b>, pass the glowing circles, and finish at <b>Lanka</b>, the island in the south.';
   hint('Each circle is a chapter of the story');
 }
-function resetAll() { kandaNow = ''; setRasa(null); rasaK = 0; if (kavad) kavad.group.visible = false; state.kav = null; document.body.dataset.kpage = '0'; clearWorld(); PATH = null; ink.geometry.dispose(); ink.geometry = new THREE.BufferGeometry(); hideCaption(); moodK = 0; setMapView(); cam.userAz = 0; state.paused = false; }
+function resetAll() { narr.stop(); hideTableau(true); kandaNow = ''; setRasa(null); rasaK = 0; if (kavad) kavad.group.visible = false; state.kav = null; document.body.dataset.kpage = '0'; clearWorld(); PATH = null; ink.geometry.dispose(); ink.geometry = new THREE.BufferGeometry(); buildRoad(null); hideCaption(); moodK = 0; setMapView(); cam.userAz = 0; state.paused = false; }
 function watchEpic() { song.unlock(); resetAll(); const raw = epicRoute(); adoptPath(raw, notesFor(raw)); state.epic = true; begin(); }
 function begin() {
   if (!PATH) return;
@@ -587,22 +671,69 @@ function tapThing(o) {
   if (A) A.act(P, o); else if (P) { P.hop = 1; P.wiggle = 1; song.flap({ size: 0.5 }); }
 }
 let fires = [];
+// ---- every scene rises as a pop-up page behind the travellers (tableau.js) -----------------------------------------
+let tab = null, oldTabs = [], foldedForTab = [];
+const KEEP = new Set();
+const CAST = new Set([...Object.keys(FIGURES), 'goldenDeer', 'jatayu', 'ravana', 'sandals', 'pushpaka']);   // people of the story: only the page shows them during a scene   // the page tells the scene, so everything standing in front of it folds down
+function foldForTab(p) {   // fold a piece out of the page's way, unless the story moves it first (then the story wins)
+  if (p.tabFold) return; p.tabFold = true; const set = p.h.set; p._set = set;
+  p.h.set = (o, d) => { p.tabFold = false; p.h.set = set; p.h.group.visible = true; set(o, d); };
+  set(0, Math.random() * 0.25);
+}
+function foldWalker(w) {   // the travellers step out of the picture while the page tells the scene
+  if (w.tabFold) return; w.tabFold = true; const set = w.h.set; w._set = set;
+  w.h.set = (o, d) => { if (o > 0) return; w.tabFold = false; w.h.set = set; set(o, d); };   // the story may hide them, not raise them, mid-page
+  if (w.h.open >= 0.5) set(0, Math.random() * 0.2);
+}
+function unfoldWalker(w) { if (!w.tabFold) return; w.tabFold = false; w.h.set = w._set; if (!w.taken && !w.waiting) { w.h.group.visible = true; w.h.set(1, 0.25 + Math.random() * 0.3); } }
+function unfoldForTab(p) { if (!p.tabFold) return; p.tabFold = false; p.h.set = p._set; if (p.done) { p.h.group.visible = true; p.h.set(1, 0.5 + Math.random() * 0.4); } }
+function showTableau(st, i) {
+  const turning = !!tab || oldTabs.length > 0;   // the last page folds down first, then the next rises
+  if (tab) { tab.close(); oldTabs.push(tab); tab = null; }
+  const t = buildTableau(`${st.id}-${i}`, st.rasas && st.rasas[i], protos);
+  if (!t) { foldedForTab.forEach(unfoldForTab); foldedForTab = []; walkers.forEach(unfoldWalker); return; }
+  const [x, z] = PATH ? posAt(Math.min(state.S, PATH.len)) : [st.x, st.z];
+  const az = cam.mode === 'follow' ? cam.az - cam.userAz * 0.5 : 0, gx = x - Math.sin(az) * 8.5, gz = z - Math.cos(az) * 8.5;
+  t.group.position.set(gx, 0, gz); t.group.rotation.y = az; t.center = new THREE.Vector3(gx * 0.62 + x * 0.38, 3.1, gz * 0.62 + z * 0.38);
+  world.add(t.group); applyStyle([t.group], state.style); t.open(turning ? 0.75 : 0); tab = t; song.flap({ size: 0.9 });
+  const c = Math.cos(az), sn = Math.sin(az), next = new Set();
+  for (const p of pops) {   // the page's footprint, and the line of sight to it: whatever stands there folds down
+    if (!p.done || KEEP.has(p.kind) || (!p.tabFold && p.h.open < 0.5)) continue;
+    const dx = p.x - gx, dz = p.z - gz, lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+    if ((Math.abs(lx) < 8.5 && lz > -4 && lz < 7.5) || (Math.abs(lx) < 4 + lz * 0.12 && lz >= 7.5 && lz < 26) || (CAST.has(p.kind) && Math.hypot(dx, dz) < 40)) next.add(p);
+  }
+  for (const p of foldedForTab) if (!next.has(p)) unfoldForTab(p);
+  for (const p of next) foldForTab(p);
+  foldedForTab = [...next];
+  walkers.forEach(foldWalker);
+}
+function hideTableau(now = false) {
+  if (tab) { tab.close(); oldTabs.push(tab); tab = null; }
+  foldedForTab.forEach(unfoldForTab); foldedForTab = []; walkers.forEach(unfoldWalker);
+  if (now) { for (const o of oldTabs) world.remove(o.group); oldTabs = []; }
+}
+function stepTableaux(dt) {
+  if (tab) tab.update(dt);
+  for (const p of foldedForTab) if (p.tabFold && p.h.p < 0.03) p.h.group.visible = false;   // a crossed card folds only one plane flat: once down, put it away
+  for (const o of oldTabs) o.update(dt);
+  oldTabs = oldTabs.filter((o) => { if (o.folded) { world.remove(o.group); return false; } return true; });
+}
+function warmTableaux() {   // cut every page's prints in the background, one every few frames, after the world is ready
+  const keys = Object.keys(TABLEAUX), rasaOf = (k) => { const [id, i] = k.split('-'); const st = STATIONS.find((q) => q.id === id); return st && st.rasas && st.rasas[+i]; };
+  const next = () => { if (warmNext(keys, rasaOf)) setTimeout(next, state.phase === 'intro' ? 30 : 160); };
+  setTimeout(next, 400);
+}
 function onBeat(st, i) {
   setRasa(st.rasas && st.rasas[i]);
   for (const p of pops) if (p.hold === `${st.id}:${i}`) { p.hold = null; reveal(p, 0.15); }
   if (st.id === 'panchavati' && i === 1) abduction();
-  const hanu = walkers.find((w) => w.id === 'hanuman'), ok = hanu && !hanu.waiting;
-  if (st.id === 'rameswaram' && i === 0 && ok) state.leap = { w: hanu, t: 0, to: lankaAt(), h: 12, dur: 2 };
   if (st.id === 'rameswaram' && i === 1) {   // Lanka burns: paper flames over its towers for a while
     const L = lankaAt(); for (let k = 0; k < 14; k++) { const f = new THREE.Sprite(flameMat.clone()); f.position.set(L.x + (Math.random() - 0.5) * 16, 3 + Math.random() * 5, L.z + (Math.random() - 0.5) * 8); f.scale.setScalar(4 + Math.random() * 4); f.material.color.setRGB(2.4, 1.1, 0.4); fx.add(f); fires.push({ s: f, t: 0, life: 7 + Math.random() * 3 }); }
     song.flap({ size: 1 });
   }
-  if (st.id === 'lanka' && i === 1 && ok) {   // the Sanjeevani mountain, carried home from the Himalaya
-    const m = protos.rockhills[0].clone(); m.scale.setScalar(0.35); m.position.set(0, 2.4, 0); hanu.node.add(m); state.carry = m;
-    state.leap = { w: hanu, t: 0, to: { x: hanu.h.group.position.x - 20, z: MAP.z0 + 6 }, h: 16, dur: 2.2, onBack: () => {} };
-  }
   if (st.id === 'ashokavatika' && i === 0) { if (sitaGrove) sitaGrove.h.set(0); const s = walkers.find((w) => w.id === 'sita'); if (s && s.taken) { s.taken = false; setTimeout(() => s.h.set(1), 900); } }
   if (st.id === 'lanka' && i === 2) { if (ravana) { ravana.h.set(0); song.flap({ size: 1 }); } const s = walkers.find((w) => w.id === 'sita'); if (s.taken) { s.taken = false; setTimeout(() => s.h.set(1), 1200); } }
+  showTableau(st, i);   // last: the page shows the scene, and everyone else steps out of it
 }
 
 // ---- Kavad mode: the story told door by door ----------------------------------------------------------------------
@@ -627,15 +758,15 @@ function openKavad() {
   walkers.forEach((w) => { if (!w.waiting) { w.h.group.visible = true; w.h.reset(1); } });
   cam.mode = 'kavad'; cam.userAz = 0; cam.userZoom = 1; moodK = 0;
   buildChapters(); setPhase('kavad'); document.body.dataset.kpage = '1'; syncButtons(); song.startDrone();
-  hint('The Kavad opens one pair of doors for each place · Next and Back turn the scenes');
+  hint('One pair of doors for each place · Next and Back turn the scenes');
   setTimeout(() => { if (state.phase === 'kavad') hint(''); }, 7000);
 }
 function kavadShow() {
   const K = state.kav, st = stationsOnPath[K.i];
-  kavad.page(K.i, K.beat); K.left = readTime({ line: st.events[K.beat] }) + (K.beat === 0 ? 1.4 : 0.4);
+  kavad.page(K.i, K.beat); K.left = beatTime(st, K.beat) + (K.beat === 0 ? 1.4 : 0.4); tell(`${st.id}-${K.beat}`, spoken(st, K.beat));
   if (K.beat) song.pluck(noteFor(st.note + K.beat), { vel: 0.08 });
   onBeat(st, K.beat);
-  $('caption').querySelector('p').textContent = st.events[K.beat];   // screen readers still hear the scene
+  $('caption').querySelector('p').textContent = st.textOf(K.beat);   // screen readers still hear the scene
 }
 function kavadOpen(i) {
   const K = state.kav; K.i = i; K.beat = 0; K.done = 0; document.body.dataset.kpage = '1'; hideCaption();
@@ -646,12 +777,12 @@ function kavadOpen(i) {
   kavadShow();
 }
 function kavadFinale() {
-  const K = state.kav, n = stationsOnPath.length; K.i = n; K.done = state.t; setRasa(HOMECOMING.rasa);
+  const K = state.kav, n = stationsOnPath.length; K.i = n; K.done = state.t; setRasa(HOMECOMING.rasa); hideTableau();
   stationsOnPath.forEach((s) => (s.seen = true)); storyFlags();
   kavad.setOpen(n); song.flap({ size: 1 }); song.stopDrone();
-  document.body.dataset.kpage = '0'; showCaption(HOMECOMING);
+  document.body.dataset.kpage = '0'; showCaption({ ...HOMECOMING, line: textOf(HOMECOMING) }); const told = tell('homecoming', HOMECOMING.hi);
   [0, 4, 7, 9, 12, 16].forEach((d, i) => setTimeout(() => song.bell(62 + d, 0.1), 600 + i * 650));
-  setTimeout(() => { if (state.phase === 'kavad' && state.kav && state.kav.done) { setPhase('end'); hideCaption(); } }, 11000);
+  setTimeout(() => { if (state.phase === 'kavad' && state.kav && state.kav.done) { setPhase('end'); hideCaption(); } }, Math.max(11000, told * 1000 + 1500));
 }
 function kavadNext() {
   const K = state.kav, n = stationsOnPath.length; if (!K) return;
@@ -674,11 +805,7 @@ function abduction() {
   setTimeout(() => {
     if (state.phase !== 'journey' && state.phase !== 'kavad') return;
     sita.taken = true; sita.h.set(0); if (ravanaThief) ravanaThief.h.set(0);
-    const node = protos.pushpaka[0].clone(); node.scale.setScalar(0.8);
-    const rv = protos.ravana[0].clone(); rv.scale.setScalar(0.55); rv.position.set(-0.6, 0.85, 0); node.add(rv);
-    const si = protos.sita[0].clone(); si.scale.setScalar(0.6); si.position.set(0.6, 0.85, 0.2); node.add(si);
-    node.position.set(from.x + 2.8, 0, from.z - 0.4); world.add(node); applyStyle([node], state.style);
-    flight = { node, t: 0, from: node.position.clone(), to: new THREE.Vector3(to.x + 6, 0, to.z - 2.4) };
+    // the flight itself is told on the scene's page (one Ravana, one Sita on screen)
     song.flap({ size: 1 }); song.phrase('bhayanaka');
   }, 1800);
 }
@@ -691,20 +818,20 @@ function flyAbduction(dt) {
 }
 
 function homecoming() {   // the Pushpaka carries them home along the same road, lighting every lamp it passes
-  setPhase('return'); hideCaption(); hint('');
+  setPhase('return'); hideCaption(); hint(''); hideTableau();
   for (const w of walkers) w.h.set(0, Math.random() * 0.3);
   const node = protos.pushpaka[0].clone();
   ['rama', 'sita', 'lakshmana', 'hanuman'].forEach((id, i) => { const f = protos[id][0].clone(); f.scale.setScalar(0.62); f.position.set(-1.6 + i * 0.9, 0.85, (i % 2 ? 0.25 : -0.25)); f.rotation.y = Math.PI / 2 * 0; node.add(f); });
   const [x, z] = posAt(PATH.len); node.position.set(x, 0, z); world.add(node); applyStyle([node], state.style);
   pushpaka = { node, t: 0 }; tag(node, 'pushpaka'); state.pushS = PATH.len; cam.mode = 'pushpaka'; cam.userAz = 0;
-  showCaption({ kanda: 'Yuddha Kanda', name: 'Pushpaka', dev: 'पुष्पक विमान', line: 'The flying chariot of flowers rises from Lanka and carries them home, over every place they passed.' });
-  setTimeout(() => { if (state.phase === 'return') hideCaption(); }, 5200);
+  showCaption({ ...PUSHPAKA, line: textOf(PUSHPAKA) }); const told = tell('pushpaka', PUSHPAKA.hi);
+  setTimeout(() => { if (state.phase === 'return') hideCaption(); }, Math.max(5200, told * 1000 + 600));
   song.bell(74, 0.1);
 }
 function finale() {
   setPhase('lamps'); song.stopDrone(); state.bloomR = 0; state.endAt = state.t;
   setMapView(); cam.want.dist *= 0.92;
-  showCaption(HOMECOMING); setRasa(HOMECOMING.rasa); kandaBanner(HOMECOMING.kanda);
+  showCaption({ ...HOMECOMING, line: textOf(HOMECOMING) }); tell('homecoming', HOMECOMING.hi); setRasa(HOMECOMING.rasa); kandaBanner(HOMECOMING.kanda);
   [0, 4, 7, 9, 12, 16].forEach((d, i) => setTimeout(() => song.bell(62 + d, 0.1), 400 + i * 650));
   // sky lanterns over the whole land
   const r = rng(77);
@@ -721,19 +848,20 @@ function step() {
   if (!vw) return;
   const real = Math.min(0.05, clock.getDelta()), dt = state.fixedDt || real; state.t += dt; const t = state.t;
   const ph = state.phase, run = !state.paused;
+  stepTableaux(dt);
 
   if (ph === 'journey' && run) {
     if (state.beats) {   // a place tells its scenes one after another
       const B = state.beats; B.left -= dt;
       if (B.left <= 0) {
         B.i++;
-        if (B.i < B.st.events.length) { B.left = B.total = readTime({ line: B.st.events[B.i] }); showCaption({ ...B.st, line: B.st.events[B.i] }, [B.i, B.st.events.length]); song.pluck(noteFor(B.st.note + B.i), { vel: 0.08 }); onBeat(B.st, B.i); }
-        else { state.beats = null; state.pause = 0.6; hideCaption(); }
+        if (B.i < B.st.events.length) { B.left = B.total = beatTime(B.st, B.i); showCaption({ ...B.st, line: B.st.textOf(B.i) }, [B.i, B.st.events.length]); tell(`${B.st.id}-${B.i}`, spoken(B.st, B.i)); song.pluck(noteFor(B.st.note + B.i), { vel: 0.08 }); onBeat(B.st, B.i); }
+        else { state.beats = null; state.pause = 0.6; hideCaption(); hideTableau(); }
       }
     } else if (state.pause > 0) { state.pause -= dt; if (state.pause <= 0) hideCaption(); }
     else state.S = Math.min(PATH.len, state.S + BASE_SPEED * state.speed * dt);
     for (const st of stationsOnPath) if (!st.seen && state.S >= st.s) {
-      st.seen = true; kandaBanner(st.kanda); state.beats = { st, i: 0, left: readTime({ line: st.events[0] }) + 1.2 }; state.beats.total = state.beats.left; showCaption({ ...st, line: st.events[0] }, [0, st.events.length]); state.pause = 1e9; song.bell(noteFor(st.note) - 12, 0.12); onBeat(st, 0);
+      st.seen = true; kandaBanner(st.kanda); state.beats = { st, i: 0, left: beatTime(st, 0) + 1.2 }; state.beats.total = state.beats.left; showCaption({ ...st, line: st.textOf(0) }, [0, st.events.length]); tell(`${st.id}-0`, spoken(st, 0)); state.pause = 1e9; song.bell(noteFor(st.note) - 12, 0.12); onBeat(st, 0);
       if (st.id === 'kishkindha') { const h = walkers.find((w) => w.id === 'hanuman'); h.waiting = false; h.h.group.visible = true; h.h.set(1, 0.8); }
       if (st.id === 'panchavati') { const s = walkers.find((w) => w.id === 'sita'); s.taken = true; setTimeout(() => s.h.set(0), 2600); if (goldenDeer) goldenDeer.run = 0.001; }
     }
@@ -838,13 +966,13 @@ function step() {
       }
       if (w.hop > 0) { w.hop = Math.max(0, w.hop - dt * 2.2); py += Math.sin(w.hop * Math.PI) * 1.1; }
       w.h.group.position.set(px, py, pz);
-      w.h.group.visible = !(w.taken && w.h.p < 0.05);
+      w.h.group.visible = !((w.taken || w.tabFold) && w.h.p < 0.05);
       w.h.group.rotation.y = Math.atan2(camera.position.x - px, camera.position.z - pz);
       const sgn = Math.sign((x2 - x) * camRight.x + (z2 - z) * camRight.z) || w.flip; w.flip += (sgn - w.flip) * Math.min(1, dt * 8);
       w.node.scale.x = 1.35 * (Math.abs(w.flip) < 0.05 ? 0.05 : w.flip);
       w.h.update(dt);
     }
-    if (trail && ph === 'journey') { let n = PATH.s.findIndex((s) => s > state.S); if (n < 0) n = PATH.pts.length; if (n > 1 && n !== trail.userData.n) { trail.userData.n = n; trail.geometry.dispose(); trail.geometry = ribbon(PATH.pts.slice(0, n).filter(([x, z]) => !isWater(x, z, 0.2)), 1.3, 0.13); } }
+    if (trail && ph === 'journey') { let n = PATH.s.findIndex((s) => s > state.S); if (n < 0) n = PATH.pts.length; if (n > 1 && n !== trail.userData.n) { trail.userData.n = n; trail.geometry.dispose(); trail.geometry = ribbonRuns(roadRuns(PATH.pts.slice(0, n)), 1.0, ROAD_H + 0.006); } }
     updateChapters();
   }
   // the station rings pulse while you choose or draw
@@ -871,6 +999,8 @@ const ICON = {
   follow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3"/><path d="M6 20c1-4 3.5-6 6-6s5 2 6 6"/></svg>',
   prev: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="2.6" height="14" rx="1"/><path d="M19 5.5v13L8.5 12z"/></svg>',
   next: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="16.4" y="5" width="2.6" height="14" rx="1"/><path d="M5 5.5v13L15.5 12z"/></svg>',
+  voice: '<svg viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3.5 3.5h21v13.5H12l-5.5 4.5v-4.5h-3z"/></svg>',
+  voiceOff: '<svg viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M3.5 3.5h21v13.5H12l-5.5 4.5v-4.5h-3z"/><path d="M9 7.5l10 6M19 7.5l-10 6"/></svg>',
   names: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 12V5h7l10 10-7 7z"/><circle cx="7" cy="9" r="1.4" fill="currentColor"/></svg>',
   film: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="7" width="13" height="11" rx="2"/><path d="M16 11l5-3v9l-5-3z"/><path d="M6 7l2-3M10 7l2-3" stroke-linecap="round"/></svg>',
   speed: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/></svg>',
@@ -938,7 +1068,7 @@ async function setStyle(name, { save = true } = {}) {
   applyStyle(styleRoots(), name, { role: (o) => o.userData.role || 'piece' });
   scene.environment = await environmentFor(renderer, name);
   if (clothMesh) clothMesh.material.color.set(STYLES[name].cloth);
-  $$('.craft').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.style === name)));
+  $$('.craft[data-style]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.style === name)));
   label($('btn-style'), `<i class="swatch" style="--a:${STYLES[name].swatch[0]};--b:${STYLES[name].swatch[1]}"></i>`); $('btn-style').title = `Made of ${STYLES[name].name.toLowerCase()} · tap to change`;
   $('intro-title').querySelector('span').textContent = `in ${STYLES[name].name.toLowerCase()}.`;
   $('intro').querySelector('.eyebrow').textContent = `A pop-up Ramayana · ${STYLES[name].note}`;
@@ -946,7 +1076,27 @@ async function setStyle(name, { save = true } = {}) {
   if (save) try { localStorage.setItem('setu-style', name); } catch {}
   if (flameMat) woolDecor();
 }
-$$('.craft').forEach((b) => (b.onclick = () => setStyle(b.dataset.style)));
+$$('.craft[data-style]').forEach((b) => (b.onclick = () => setStyle(b.dataset.style)));
+function setVoice(l) {   // the storyteller on (Hindi) or off
+  if (!VOICES[l]) return; narr.stop(); narr.lang = l; try { localStorage.setItem('setu-voice', l); } catch {}
+  syncButtons();
+  const B = state.beats;
+  if (l !== 'off' && state.phase === 'journey' && B && B.i < B.st.events.length) { B.left = Math.max(B.left, beatTime(B.st, B.i)); tell(`${B.st.id}-${B.i}`, spoken(B.st, B.i)); }
+  if (l !== 'off' && state.phase === 'kavad' && state.kav && state.kav.i >= 0 && state.kav.i < stationsOnPath.length) kavadShow();
+  if (l !== 'off' && !['journey', 'kavad'].includes(state.phase)) toast('कथा हिन्दी में सुनाई जाएगी · told in Hindi', 2400);
+}
+function setText(l) {   // the captions and the Kavad's painted pages, in English or Hindi
+  if (l !== 'en' && l !== 'hi') return; textLang = l; try { localStorage.setItem('setu-text', l); } catch {}
+  syncButtons();
+  const B = state.beats, K = state.kav;
+  if (state.phase === 'journey' && B && B.i < B.st.events.length) $('caption').querySelector('p').textContent = B.st.textOf(B.i);
+  if (state.phase === 'kavad' && K && K.i >= 0 && K.i < stationsOnPath.length) { kavad.page(K.i, K.beat); $('caption').querySelector('p').textContent = stationsOnPath[K.i].textOf(K.beat); }
+}
+$$('.craft[data-voice]').forEach((b) => (b.onclick = () => { song.unlock(); setVoice(b.dataset.voice); }));
+$$('.craft[data-text]').forEach((b) => (b.onclick = () => setText(b.dataset.text)));
+$('btn-voice').onclick = () => { song.unlock(); setVoice(narr.lang === 'off' ? 'hi' : 'off'); };
+$$('.craft[data-voice]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.voice === narr.lang)));
+$$('.craft[data-text]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.text === textLang)));
 $('btn-style').onclick = () => { const k = Object.keys(STYLES); setStyle(k[(k.indexOf(state.style) + 1) % k.length]); };
 
 // ---- make a film: play the story and record it, captions drawn in -------------------------------------------------
@@ -965,7 +1115,7 @@ function filmOverlay() {
   const el = $('caption'), K = state.kav;
   let caption = null;
   if (state.phase === 'kavad' && K && K.i >= 0 && K.i < stationsOnPath.length) {
-    if (filmInfo.format === 'reel') { const st = stationsOnPath[K.i]; caption = { kanda: st.kanda, dev: st.dev, name: st.name, line: st.events[K.beat], rasa: RASAS[st.rasas[K.beat]] }; }
+    if (filmInfo.format === 'reel') { const st = stationsOnPath[K.i]; caption = { kanda: st.kanda, dev: st.dev, name: st.name, line: st.textOf(K.beat), rasa: RASAS[st.rasas[K.beat]] }; }
   } else if (el.classList.contains('show')) {
     caption = { kanda: el.querySelector('.kanda').textContent.split('·')[0].trim(), dev: el.querySelector('.dev').textContent, name: el.querySelector('h2').textContent, line: el.querySelector('p').textContent, rasa: rasaNowKey ? RASAS[rasaNowKey] : null };
   }
@@ -979,12 +1129,14 @@ function filmOverlay() {
     title: { eyebrow: `A pop-up Ramayana · ${STYLES[state.style].note}`, text: filmInfo.story === 'kavad' ? 'The Kavad of the Ramayana' : `Setu · the Ramayana in ${STYLES[state.style].name.toLowerCase()}`, sub: 'सेतु · रामायण' },
   };
 }
+let filmVoice = null;
 function startFilm() {
   if (!ready) { toast('Still cutting the paper. Try again in a moment.'); return; }
   closeFilmSheet(); song.unlock();
   film ||= new Film({ source: renderer.domElement, audio: song });
   filmSize = FILM_SIZES[filmOpts.format]; renderer.setPixelRatio(1); vw = 0; fitView();
   document.body.classList.add('filming');
+  filmVoice = narr.lang; if (filmOpts.pace === 'short') narr.lang = 'off';   // a short film is music only; the full one is told aloud
   if (filmOpts.story === 'kavad') openKavad(); else watchEpic();
   state.speed = filmOpts.pace === 'short' ? 3 : 1.5; state.paused = false; syncButtons();
   filmInfo = { ...filmOpts, ending: 0, t0: state.t };
@@ -999,7 +1151,7 @@ async function finishFilm(save) {
   if (!film || !film.active) return;
   const r = await film.stop(save);
   filmSize = null; renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); vw = 0; fitView();
-  document.body.classList.remove('filming'); state.speed = 1; syncButtons();
+  document.body.classList.remove('filming'); state.speed = 1; if (filmVoice) { narr.lang = filmVoice; filmVoice = null; } syncButtons();
   if (!r) return;
   window.__setu.lastFilm = { bytes: r.blob.size, type: r.blob.type, seconds: Math.round(r.seconds) };
   if (!window.__setuNoDownload) { const a = document.createElement('a'); a.href = r.url; a.download = r.filename; document.body.appendChild(a); a.click(); a.remove(); }
@@ -1021,6 +1173,9 @@ function syncButtons() {
   label($('btn-film'), ICON.film);
   label($('btn-prev'), `${ICON.prev}<span class="lbl">Back</span>`);
   label($('btn-next'), `<span class="lbl">Next</span>${ICON.next}`);
+  label($('btn-voice'), narr.lang === 'off' ? ICON.voiceOff : `<span class="vb">${ICON.voice}<b lang="hi">हि</b></span>`); $('btn-voice').setAttribute('aria-label', narr.lang === 'off' ? 'Storyteller off' : 'Storyteller on, in Hindi'); $('btn-voice').title = `Storyteller: ${narr.lang === 'off' ? 'off' : 'हिन्दी'} (V)`; $('btn-voice').classList.toggle('off', narr.lang === 'off');
+  $$('.craft[data-voice]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.voice === narr.lang)));
+  $$('.craft[data-text]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.text === textLang)));
   label($('btn-names'), ICON.names); $('btn-names').title = `Names on hover: ${state.labels ? 'on' : 'off'} (N)`; $('btn-names').setAttribute('aria-pressed', String(state.labels));
 }
 let ready = false, queued = null;
@@ -1050,7 +1205,7 @@ function revealUpTo(S) {   // everything the travellers have already passed stan
 }
 function gotoStation(i) {
   if (state.phase !== 'journey') return;
-  state.leap = null; state.beats = null; state.pause = 0; hideCaption();
+  state.leap = null; state.beats = null; state.pause = 0; hideCaption(); narr.stop(); hideTableau(true);
   if (i >= stationsOnPath.length) { stationsOnPath.forEach((s) => (s.seen = true)); storyFlags(); state.S = PATH.len; revealUpTo(PATH.len); return; }
   i = Math.max(0, i);
   stationsOnPath.forEach((s, k) => (s.seen = k < i));
@@ -1074,12 +1229,12 @@ $('btn-next').onclick = () => nextScene();
 $('btn-prev').onclick = () => prevScene();
 $('btn-names').onclick = () => { state.labels = !state.labels; try { localStorage.setItem('setu-labels', state.labels ? 'on' : 'off'); } catch {} if (!state.labels) $('tag').classList.remove('show'); syncButtons(); };
 
-$('btn-pause').onclick = () => { state.paused = !state.paused; syncButtons(); };
+$('btn-pause').onclick = () => { state.paused = !state.paused; state.paused ? narr.pause() : narr.resume(); syncButtons(); };
 $('btn-view').onclick = () => { if (state.phase === 'kavad') cam.mode = cam.mode === 'kavad' ? 'follow' : 'kavad'; else if (cam.mode === 'map') cam.mode = 'follow'; else setMapView(); syncButtons(); };
 $('btn-speed').onclick = () => { state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 0.5 : 1; syncButtons(); };
-$('btn-sound').onclick = () => { song.unlock(); song.setMuted(!song.muted); $('btn-sound').classList.toggle('muted', song.muted); $('btn-sound').setAttribute('aria-label', song.muted ? 'Turn sound on' : 'Turn sound off'); };
+$('btn-sound').onclick = () => { song.unlock(); song.setMuted(!song.muted); if (song.muted) narr.stop(); $('btn-sound').classList.toggle('muted', song.muted); $('btn-sound').setAttribute('aria-label', song.muted ? 'Turn sound on' : 'Turn sound off'); };
 $$('.btn-share').forEach((b) => (b.onclick = async () => { const f = b.querySelector('.p-front') || b, old = f.innerHTML; try { await navigator.clipboard.writeText(location.href); f.textContent = 'Link copied ✓'; } catch { f.textContent = 'Copy the address bar'; } setTimeout(() => (f.innerHTML = old), 2200); }));
-addEventListener('keydown', (e) => { if (['journey', 'kavad'].includes(state.phase)) { if (e.key === 'ArrowRight') nextScene(); if (e.key === 'ArrowLeft') prevScene(); } if (e.key === 'n' || e.key === 'N') $('btn-names').click(); if (e.key === ' ' && ['journey', 'kavad'].includes(state.phase)) { e.preventDefault(); $('btn-pause').click(); } if (e.key === 'Escape' && ['draw', 'ready'].includes(state.phase)) toIntro(); });
+addEventListener('keydown', (e) => { if (['journey', 'kavad'].includes(state.phase)) { if (e.key === 'ArrowRight') nextScene(); if (e.key === 'ArrowLeft') prevScene(); } if (e.key === 'n' || e.key === 'N') $('btn-names').click(); if (e.key === 'v' || e.key === 'V') $('btn-voice').click(); if (e.key === ' ' && ['journey', 'kavad'].includes(state.phase)) { e.preventDefault(); $('btn-pause').click(); } if (e.key === 'Escape' && ['draw', 'ready'].includes(state.phase)) toIntro(); });
 
 // ---- start ----------------------------------------------------------------------------------------------------------
 function loadFailed(err) {
@@ -1097,6 +1252,7 @@ window.addEventListener('unhandledrejection', (e) => { if (!ready) loadFailed(e.
   ringMat = new THREE.SpriteMaterial({ map: ringTexture(), transparent: true, depthWrite: false, depthTest: false });
   await buildGround();
   waterMat = paperMaterial({ map: waterTexture(), normalMap: paper.normalMap, normalScale: 0.4 }); waterMat.userData.water = true;
+  edgeCache.set(waterMat, paperMaterial({ color: '#cfe8e2', normalMap: paper.normalMap, normalScale: 0.4 }));   // cut teal paper shows a pale edge
   sandMat = tileMat('#e3cf9c');
   buildPatches(); buildRings();
   let saved = null; try { saved = new URLSearchParams(location.search).get('style') || localStorage.getItem('setu-style'); } catch {}
@@ -1107,7 +1263,7 @@ window.addEventListener('unhandledrejection', (e) => { if (!ready) loadFailed(e.
   const bar = $('loading').querySelector('i'), small = $('loading').querySelector('small'), prog = $('intro-progress');
   await cutPaper((i, n) => { const pc = Math.round((i / n) * 100); bar.style.width = `${pc}%`; small.textContent = `${i} / ${n} pieces`; prog.style.width = `${pc}%`; });
   await setStyle(state.style, { save: false });   // the new pieces take the chosen craft
-  ready = true; $('intro').classList.remove('waiting'); $('intro').classList.add('is-ready');
+  ready = true; warmTableaux(); $('intro').classList.remove('waiting'); $('intro').classList.add('is-ready');
   if (shared) { toDraw(); adoptPath(shared, notesFor(shared)); $('ready-msg').innerHTML = 'Someone drew this road for you. ' + $('ready-msg').innerHTML; }
   if (queued) { const f = queued; queued = null; f(); }
   window.__setu = { frames: (n) => { for (let i = 0; i < n; i++) step(); return state.t.toFixed(2); },
@@ -1115,5 +1271,6 @@ window.addEventListener('unhandledrejection', (e) => { if (!ready) loadFailed(e.
     capStart: (format = 'hd', fps = 24) => { film ||= new Film({ source: renderer.domElement, audio: song }); filmSize = FILM_SIZES[format]; renderer.setPixelRatio(1); vw = 0; fitView(); film.prepare(format); filmInfo = { story: 'walk', format, ending: 0 }; state.fixedDt = 1 / fps; return filmSize.join('x'); },
     capEnd: () => { state.fixedDt = 0; filmSize = null; renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); vw = 0; fitView(); return 'ok'; },
     cap: async (name, n = 1, from = 0, url = 'http://localhost:5196/f/') => { for (let i = 0; i < n; i++) { step(); film.frame(filmOverlay()); await fetch(`${url}${name}-${String(from + i).padStart(4, '0')}.jpg`, { method: 'POST', body: film.canvas.toDataURL('image/jpeg', 0.9) }); } return from + n; },
-    next: () => nextScene(), state2: () => ({ phase: state.phase, beat: state.beats && [state.beats.st.id, state.beats.i], kav: state.kav && [state.kav.i, state.kav.beat], S: +state.S.toFixed(1) }), tap: (kind) => { const p = pops.find((q) => q.kind === kind && q.done); if (p) tapThing(p.h.group); return !!p; }, film: () => film, finishFilm, filmOpts, startFilm, stations: STATIONS, state, cam, get path() { return PATH; }, pops: () => pops.length, begin, watchEpic, skip: (s) => { state.S = s; } };
+    next: () => nextScene(),
+    go: (id, b = 0) => { const i = stationsOnPath.findIndex((q) => q.id === id); if (i < 0) return null; gotoStation(i); for (let k = 0; k < 600 && !(state.beats && state.beats.st.id === id); k++) step(); for (let k = 0; k < b; k++) { nextScene(); step(); step(); } return state.beats && [state.beats.st.id, state.beats.i]; }, state2: () => ({ phase: state.phase, beat: state.beats && [state.beats.st.id, state.beats.i], kav: state.kav && [state.kav.i, state.kav.beat], S: +state.S.toFixed(1) }), tap: (kind) => { const p = pops.find((q) => q.kind === kind && q.done); if (p) tapThing(p.h.group); return !!p; }, film: () => film, finishFilm, filmOpts, startFilm, stations: STATIONS, state, cam, get path() { return PATH; }, pops: () => pops.length, begin, watchEpic, skip: (s) => { state.S = s; } };
 })();

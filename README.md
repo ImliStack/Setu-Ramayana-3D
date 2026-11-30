@@ -186,7 +186,7 @@ The rasa tints the light toward its colour (rose for love, blue for compassion, 
 |---|---|
 | Format | **Landscape 16:9** (1920×1080) or **Reel 9:16** (1080×1920) |
 | Story | **The walk** or **the Kavad** |
-| Length | **Short**, about 2 minutes (3× pace) or **Full**, about 4 minutes |
+| Length | **Short**, about 2 minutes at 3× pace with the music only, or **Full**, about 5 minutes, told aloud in Hindi by the storyteller |
 
 - The world renders at the film's own size while it records (the page shows it letterboxed), so a Reel is a real vertical frame, not a crop.
 - Every frame is composited with the story drawn in: a title card, the chapter dots, the caption card with its Kanda, Devanagari, scene and rasa, the raga of the hour, and a small Setu mark. The film reads without the page around it.
@@ -195,10 +195,54 @@ The rasa tints the light toward its colour (rose for love, blue for compassion, 
 
 It records in real time, so keep the tab open and in front. The approach follows [mg-styles-15](https://github.com/Vincentwei1021/mg-styles-15) and [HyperFrames](https://github.com/heygen-com/hyperframes) (pages that are films), done in the browser with `canvas.captureStream()` and `MediaRecorder`.
 
+## ✦ A pop-up page for every scene
+
+Each of the 31 scenes rises as its own pop-up page behind the travellers, the way a pop-up book's page opens: on a small paper plinth, four layers stand up one after another.
+
+1. **A painted arch**, coloured by the scene's rasa, with the sky of the moment: a sun, a moon and stars, fire, waves, a palace, a forest, mountains, a lotus or rays.
+2. **A cut silhouette band**: palace domes, Lanka's towers, a tree line, hills, rocks or waves.
+3. **The people and things of the scene**, cut out and moving: Shiva's bow snaps in Rama's hands and Sita lifts the garland; the yagna fire flickers; Guha's boat bobs across the Ganga with all four aboard; the golden deer leaps; Jatayu falls; Shabari offers her berries; the Setu stones float; Hanuman flies with the mountain; Kumbhakarna and Ravana topple.
+4. **A cut paper frame** in front: grass, marigolds, lotuses, reeds, rocks, waves or flames.
+
+The houses and trees standing where the page rises fold down out of its way and stand up again after, and the camera turns to frame the page with the travellers in front of it. Pages are written as data (`src/tableau.js`): a scene is a backdrop, a band, a frame and a cast list of who stands where and how they move.
+
+## ✦ The storyteller
+
+Every scene is told aloud **in Hindi by one woman storyteller**. Turn her on or off on the welcome card (*Told in: हिन्दी · Silent*) or with the speech-bubble button in the tray (key **V**). Captions and the Kavad's pages are **English or हिन्दी**, your choice (*Captions*), so anyone can follow while listening.
+
+- **Scenes wait for the storyteller.** A scene holds until its line has been told, so nothing is cut off; Back and Next move on at once.
+- **The music steps back** while the storyteller speaks (the harp and the tanpura duck under the voice), and comes back between lines.
+- **Pause, Mute and Make a film all follow it**: the voice pauses with the story, goes quiet with Mute, and is recorded into films with the music.
+- **Recorded, not generated in the browser.** The 31 lines (29 scenes, the Pushpaka and the homecoming) were rendered once with [OmniVoice](https://github.com/k2-fsa/OmniVoice) (k2-fsa, Apache-2.0, 600+ languages) and ship as small MP3s in `audio/narration/`. The narrator was *designed* from attributes (`female, middle-aged, moderate pitch`, with a Hindi reference line), not cloned from any real person, and then that one voice was cloned for every line so it never changes. If a recording is missing or blocked, the browser's own speech voice reads the line instead.
+
+To re-record (once, about 2.5 GB of model):
+
+```bash
+python3.12 -m venv .venv && .venv/bin/pip install torch==2.8.0 torchaudio==2.8.0 omnivoice soundfile
+.venv/bin/python tools/narrate.py              # renders what is missing
+.venv/bin/python tools/narrate.py --only lanka-2 --force
+```
+
+The lines come straight from the story data (`src/world.js`, through `tools/lines.mjs`), so a changed scene only needs its line re-rendered.
+
+**Free voice models we looked at**
+
+| Model | Hindi | Licence | Notes |
+|---|---|---|---|
+| [OmniVoice](https://github.com/k2-fsa/OmniVoice) (used) | yes, and 600+ languages | Apache-2.0 | Voice design from attributes, zero-shot cloning; runs on a Mac (MPS). [omnivoice.app](https://omnivoice.app) is a paid hosted version of it |
+| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | yes (`hf_alpha`, `hm_omega`…) | Apache-2.0 | Tiny; [kokoro-js](https://www.npmjs.com/package/kokoro-js) runs in the browser (~80 MB), a good choice for live, user-typed text |
+| [IndicF5](https://huggingface.co/ai4bharat/IndicF5) | yes, 11 Indian languages | check the model card | AI4Bharat; strong Indian prosody, needs a reference voice |
+| [SPRINGLab F5-Hindi](https://huggingface.co/SPRINGLab/F5-Hindi-24KHz) | yes | CC-BY-4.0 | F5-TTS fine-tuned on Hindi |
+| [Indic Parler-TTS](https://huggingface.co/ai4bharat/indic-parler-tts) | yes, 20+ Indian languages | Apache-2.0 | Describe the voice in words; good next step for Tamil, Telugu, Bengali subtitles-with-voice |
+| [MMS-TTS-hin](https://huggingface.co/facebook/mms-tts-hin) | yes | CC-BY-NC-4.0 | Meta's massively multilingual TTS; non-commercial |
+| [Web Speech API](https://developer.mozilla.org/docs/Web/API/SpeechSynthesis) | depends on the device | built in | No download at all; voices vary by browser and OS (used as the fallback) |
+
 ## ✦ A living world
 
 Ideas taken from the reference repos ([papercraft](https://github.com/xikhar/papercraft), [diorama](https://github.com/educlopez/diorama), [anidoodle](https://github.com/alexgreensh/anidoodle), [mg-styles-15](https://github.com/Vincentwei1021/mg-styles-15)) and made the epic's own:
 
+- **The road is paper.** The route is a raised strip of torn kraft card with a pale cut edge and a cream stitch down the middle; the part already walked is laid over in saffron, and the road breaks where the boat and the Setu carry them across the water.
+- **The land is cut sheets.** Every patch of ground is a sheet of card with real thickness, a hand-cut outline and a paler cut edge, stacked so each layer throws a small shadow on the one below.
 - **The map inks itself in.** On the first screen the map is drawn in the order an artist works: the border, then the watercolour washes, the rivers flowing west to east, the coast, Lanka, the little sketched trees and hills, the fourteen places one after another in story order, the labels, the title and the compass.
 - **Every land has its weather** (the papercraft kit's `paper-life`): marigold petals drift over Kosala, leaves fall in the Dandaka forest, the monsoon rains at Kishkindha (where the epic waits out the rains), mist lies on the rivers at dawn, fireflies come out at night, cloud shadows slide over the land by day, and paper butterflies and pollen hang in the air.
 - **Creatures with a behaviour:** deer are shy and bound away when Rama comes near, cows and elephants graze, peacocks wander, monkeys hop about; smoke curls from the chimneys of the houses that have risen.
@@ -224,7 +268,7 @@ Twenty-nine characters, each a folk-print paper puppet (Pattachitra colours, bea
 | Jatayu | **Jatayu**, the vulture king |
 | Lake Pampa | **Shabari** |
 | Rishyamukha | **Sugriva** |
-| Kishkindha | **Angada**, **Jambavan**, **Sampati** |
+| Kishkindha | **Vali**, **Angada**, **Jambavan**, **Sampati** |
 | Rameswaram | **Vibhishana**, **Nala** with a stone, the vanaras |
 | Lanka | **Ravana** (a giant), **Kumbhakarna** (bigger still), **Indrajit**, Queen **Mandodari** |
 | Ashoka Vatika | **Sita**, waiting in the grove |
@@ -334,7 +378,8 @@ docs/               logo and screenshots
 - [x] **Rasa and raga**: ragas by the hour, a rasa for every scene
 - [ ] Shadow-puppet night: the scenes replayed as glowing Tholu Bommalata puppets behind a lamp-lit screen
 - [ ] Ganjifa cards: a round painted card for every scene to collect
-- [ ] Narration: an optional voice reading each scene (Hindi and English), and subtitles in more Indian languages
+- [x] **The storyteller**: every scene told aloud in English or Hindi (OmniVoice), with Hindi captions and Kavad pages
+- [ ] More languages: Tamil, Telugu, Bengali and Marathi captions and voices (Indic Parler-TTS)
 - [ ] Felt stars and fairy lights on the wool cloth; terracotta (Bankura) and Kalamkari as more crafts
 - [ ] A shell-texture fuzz for the wool ground tiles' edges, and clay patches as raised slabs
 - [x] **Make a film**: the walk or the Kavad as an MP4, landscape or Reel, with its music
@@ -360,10 +405,11 @@ docs/               logo and screenshots
 | [xikhar/papercraft](https://github.com/xikhar/papercraft) | Paper, cards, hinges, springs, lens, paper sounds and felt piano (`lib/`) | MIT |
 | [three.js](https://threejs.org) | 3D rendering, `RoomEnvironment` | MIT |
 | Google Fonts | Cormorant Garamond, Kalam | OFL |
+| [OmniVoice](https://github.com/k2-fsa/OmniVoice) | The storyteller's voice, rendered offline into `audio/narration/` | Apache-2.0 |
 | Valmiki Ramayana | The story, retold in our own words; see the public-domain translations above | Public domain |
 | Research | [Josh Comeau's 3D button](https://www.joshwcomeau.com/animation/3d-button/) for the pushable buttons; [three.js sheen](https://discourse.threejs.org/t/fabric-shader-on-threejs/33516) and [shells and fins](https://developer.download.nvidia.com/SDK/10.5/direct3d/Source/Fur/doc/FurShellsAndFins.pdf) for wool; Ajanta ship and mayurpankhi references from [LACMA](https://collections.lacma.org/node/243991) | for reference |
 
-Every piece, print and texture is drawn in code: there are no images in the app except its logo.
+Every piece, print and texture is drawn in code: there are no images in the app except its logo. The Hindi lines are our own retelling, written for Setu.
 
 <div align="center">
 <br />
