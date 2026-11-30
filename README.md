@@ -24,7 +24,7 @@ No install, no build step.
 
 <br />
 
-<img src="docs/screenshots/deepavali.jpg" alt="Deepavali: the whole map unfolded at night, every lamp along the road lit, the Ajanta ship and the peacock barge on the southern sea" width="100%" />
+<img src="docs/screenshots/deepavali.jpg" alt="Deepavali: the whole map unfolded at night, every lamp lit along the saffron paper road, the Ajanta ship on the southern sea" width="100%" />
 
 <sub>The end of the journey: the whole land has unfolded, and every diya along the road is lit.</sub>
 
@@ -35,9 +35,9 @@ No install, no build step.
 ## ✦ Demo
 
 <div align="center">
-<img src="docs/demo.gif" alt="Ravana's chariot carries Sita away from Panchavati; Hanuman leaps for Lanka; the Kavad opens a door onto a living scene; Deepavali lamps along the road" width="100%" />
+<img src="docs/demo.gif" alt="Pop-up pages rise for each scene: Shiva's bow breaks in Mithila, Guha ferries them across the Ganga, Ravana carries Sita away, the Setu stones float, Ravana falls; Deepavali lamps along the road" width="100%" />
 <br />
-<sub>Ravana's chariot · Hanuman's leap · the Kavad · Deepavali · <a href="docs/demo.mp4"><b>watch the full 66-second film (MP4)</b></a>, rendered frame by frame from the app</sub>
+<sub>The bow breaks · across the Ganga · Sita taken · the Setu · Ravana falls · Deepavali · <a href="docs/demo.mp4"><b>watch the film with the Hindi storyteller (MP4, ~55 s)</b></a>, rendered frame by frame from the app</sub>
 </div>
 
 ## ✦ The idea
@@ -69,35 +69,35 @@ Setu (सेतु, "bridge") combines five things found nowhere together:
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/welcome.jpg" alt="Welcome card with Watch the story, Draw your own path and the four crafts" /></td>
+    <td width="50%"><img src="docs/screenshots/welcome.jpg" alt="Welcome card: Watch the story, Open the Kavad, Draw your own path, the four crafts, the Hindi storyteller and the caption language" /></td>
     <td width="50%"><img src="docs/screenshots/draw.jpg" alt="Drawing a path on the inked map; the circles it passes light up" /></td>
   </tr>
   <tr>
-    <td align="center"><sub><b>Choose</b>: watch the whole story, or draw your own road</sub></td>
+    <td align="center"><sub><b>Choose</b>: watch, open the Kavad or draw; the craft, the storyteller, the captions</sub></td>
     <td align="center"><sub><b>Draw</b>: the line sings, and the places it passes light up</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/ayodhya-court.jpg" alt="Ayodhya: Dasharatha, Kausalya, Kaikeyi and Manthara at the palace, the Ayodhya Kanda banner" /></td>
-    <td width="50%"><img src="docs/screenshots/abduction.jpg" alt="Panchavati: Ravana's flying chariot rises over the trees with Sita" /></td>
+    <td width="50%"><img src="docs/screenshots/ayodhya-court.jpg" alt="Ayodhya's pop-up page under a moon: Dasharatha before his throne, Kaikeyi asking her boons, Manthara whispering" /></td>
+    <td width="50%"><img src="docs/screenshots/abduction.jpg" alt="Panchavati's page: the golden deer, Rama turning after it, Ravana flying away with Sita in the Pushpaka" /></td>
   </tr>
   <tr>
     <td align="center"><sub><b>Ayodhya</b>: Kaikeyi's boons, in the court of Dasharatha</sub></td>
-    <td align="center"><sub><b>Panchavati</b>: Ravana's chariot carries Sita away</sub></td>
+    <td align="center"><sub><b>Panchavati</b>: the golden deer, and Sita carried away</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/hanuman-leap.jpg" alt="Rameswaram: Hanuman leaps for Lanka, the Sundara Kanda banner" /></td>
-    <td width="50%"><img src="docs/screenshots/lanka-ravana.jpg" alt="Lanka: the giant ten-headed Ravana among the golden towers, the Yuddha Kanda banner" /></td>
+    <td width="50%"><img src="docs/screenshots/hanuman-leap.jpg" alt="Rameswaram's page under the stars: Hanuman leaping over the waves, Sita in the Ashoka grove, Rama's ring" /></td>
+    <td width="50%"><img src="docs/screenshots/lanka-ravana.jpg" alt="Lanka's page: Rama's arrow, ten-headed Ravana falling among the towers, Vibhishana crowned" /></td>
   </tr>
   <tr>
-    <td align="center"><sub><b>Rameswaram</b>: Hanuman's leap across the ocean</sub></td>
-    <td align="center"><sub><b>Lanka</b>: ten-headed Ravana, before the battle</sub></td>
+    <td align="center"><sub><b>Rameswaram</b>: Hanuman's leap, and Rama's ring for Sita</sub></td>
+    <td align="center"><sub><b>Lanka</b>: Rama's arrow, and Ravana falls</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/monsoon.jpg" alt="Kishkindha in the monsoon rain among palms and boulders" /></td>
-    <td width="50%"><img src="docs/screenshots/reunion.jpg" alt="Ashoka Vatika: Rama and Sita together again under the ashoka trees" /></td>
+    <td width="50%"><img src="docs/screenshots/monsoon.jpg" alt="Kishkindha's page in the monsoon rain: Rama's arrow, Vali fallen, Sugriva crowned" /></td>
+    <td width="50%"><img src="docs/screenshots/reunion.jpg" alt="Ashoka Vatika's page: Rama and Sita together again under a lotus, between ashoka trees" /></td>
   </tr>
   <tr>
-    <td align="center"><sub><b>Kishkindha</b>: the monsoon rains, Raag Bhimpalasi</sub></td>
+    <td align="center"><sub><b>Kishkindha</b>: Vali falls in the monsoon rain; Sugriva is king</sub></td>
     <td align="center"><sub><b>Ashoka Vatika</b>: Rama and Sita together again</sub></td>
   </tr>
   <tr>
@@ -198,6 +198,25 @@ It records in real time, so keep the tab open and in front. The approach follows
 ## ✦ A pop-up page for every scene
 
 Each of the 31 scenes rises as its own pop-up page behind the travellers, the way a pop-up book's page opens: on a small paper plinth, four layers stand up one after another.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/mithila-bow.jpg" alt="Mithila's page: Janaka watches as Shiva's bow snaps in Rama's hands and Sita lifts the garland" /></td>
+    <td width="50%"><img src="docs/screenshots/ganga-boat.jpg" alt="The Ganga page: Guha's boat carries Rama, Sita and Lakshmana over paper waves" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Mithila</b>: the bow snaps; Sita lifts the garland</sub></td>
+    <td align="center"><sub><b>Shringaverapura</b>: Guha ferries them across the Ganga</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/setu-stones.jpg" alt="The Setu page: stones written with Rama's name float on the waves while Nala and the vanaras build" /></td>
+    <td width="50%"><img src="docs/screenshots/sanjeevani.jpg" alt="The Sanjeevani page: Hanuman flies across a moonlit Himalaya carrying the whole mountain" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>The Setu</b>: every stone written राम, and every stone floats</sub></td>
+    <td align="center"><sub><b>Sanjeevani</b>: Hanuman brings back the whole mountain</sub></td>
+  </tr>
+</table>
 
 1. **A painted arch**, coloured by the scene's rasa, with the sky of the moment: a sun, a moon and stars, fire, waves, a palace, a forest, mountains, a lotus or rays.
 2. **A cut silhouette band**: palace domes, Lanka's towers, a tree line, hills, rocks or waves.

@@ -439,7 +439,7 @@ function updateCamera(dt, t) {
     W.target.set((ax * 2 + bx) / 3, 0.8, (az * 2 + bz) / 3); W.az = Math.sin(t * 0.05) * 0.28 + cam.userAz; W.pitch = 40; W.dist = 36 * cam.userZoom;
     const shot = sceneShot();
     if (shot) { if (shot.target && shot.target[0] != null) W.target.set(shot.target[0], 0.8, shot.target[1]); W.az = shot.az + cam.userAz; W.pitch = shot.pitch; W.dist = shot.dist * cam.userZoom; if (shot.shake) { W.target.x += Math.sin(t * 23) * shot.shake; W.target.z += Math.cos(t * 19) * shot.shake; } }
-    if (tab && tab.center) { const fa = tab.group.rotation.y; W.target.copy(tab.center); W.az = fa + THREE.MathUtils.clamp(W.az - fa, -0.32, 0.32); W.pitch = THREE.MathUtils.clamp(W.pitch, 14, 24); W.dist = THREE.MathUtils.clamp(W.dist, 27, 32) * cam.userZoom; }   // frame the scene's page, the travellers in front of it
+    if (tab && tab.center) { const fa = tab.group.rotation.y; W.target.copy(tab.center); if ((filmSize ? filmSize[0] : innerWidth) > 720 && !(filmSize && filmSize[0] < filmSize[1])) { W.target.x += Math.cos(fa) * 3.4; W.target.z -= Math.sin(fa) * 3.4; }   /* wide screens: the page sits left of centre, clear of the caption card */ W.az = fa + THREE.MathUtils.clamp(W.az - fa, -0.32, 0.32); W.pitch = THREE.MathUtils.clamp(W.pitch, 14, 24); W.dist = THREE.MathUtils.clamp(W.dist, 27, 32) * cam.userZoom; }   // frame the scene's page, the travellers in front of it
   } else if (cam.mode === 'pushpaka' && pushpaka) {
     W.target.copy(pushpaka.node.position).setY(3); W.az = Math.sin(t * 0.08) * 0.35 + cam.userAz; W.pitch = 36; W.dist = 48 * cam.userZoom;
   } else if (cam.mode === 'kavad' && kavad) {
