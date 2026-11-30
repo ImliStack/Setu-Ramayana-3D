@@ -439,7 +439,7 @@ function updateCamera(dt, t) {
     W.target.set((ax * 2 + bx) / 3, 0.8, (az * 2 + bz) / 3); W.az = Math.sin(t * 0.05) * 0.28 + cam.userAz; W.pitch = 40; W.dist = 36 * cam.userZoom;
     const shot = sceneShot();
     if (shot) { if (shot.target && shot.target[0] != null) W.target.set(shot.target[0], 0.8, shot.target[1]); W.az = shot.az + cam.userAz; W.pitch = shot.pitch; W.dist = shot.dist * cam.userZoom; if (shot.shake) { W.target.x += Math.sin(t * 23) * shot.shake; W.target.z += Math.cos(t * 19) * shot.shake; } }
-    if (tab && tab.center) { const fa = tab.group.rotation.y; W.target.copy(tab.center); W.az = fa + THREE.MathUtils.clamp(W.az - fa, -0.32, 0.32); W.pitch = THREE.MathUtils.clamp(W.pitch, 14, 24); W.dist = THREE.MathUtils.clamp(W.dist, 33, 40) * cam.userZoom; }   // frame the scene's page, the travellers in front of it
+    if (tab && tab.center) { const fa = tab.group.rotation.y; W.target.copy(tab.center); W.az = fa + THREE.MathUtils.clamp(W.az - fa, -0.32, 0.32); W.pitch = THREE.MathUtils.clamp(W.pitch, 14, 24); W.dist = THREE.MathUtils.clamp(W.dist, 27, 32) * cam.userZoom; }   // frame the scene's page, the travellers in front of it
   } else if (cam.mode === 'pushpaka' && pushpaka) {
     W.target.copy(pushpaka.node.position).setY(3); W.az = Math.sin(t * 0.08) * 0.35 + cam.userAz; W.pitch = 36; W.dist = 48 * cam.userZoom;
   } else if (cam.mode === 'kavad' && kavad) {
@@ -700,7 +700,7 @@ function showTableau(st, i) {
   for (const p of pops) {   // the page's footprint, and the line of sight to it: whatever stands there folds down
     if (!p.done || KEEP.has(p.kind) || (!p.tabFold && p.h.open < 0.5)) continue;
     const dx = p.x - gx, dz = p.z - gz, lx = dx * c - dz * sn, lz = dx * sn + dz * c;
-    if ((Math.abs(lx) < 8.5 && lz > -4 && lz < 7.5) || (Math.abs(lx) < 4 + lz * 0.12 && lz >= 7.5 && lz < 26) || (CAST.has(p.kind) && Math.hypot(dx, dz) < 40)) next.add(p);
+    if ((Math.abs(lx) < 11 && lz > -4 && lz < 9) || (Math.abs(lx) < 4 + lz * 0.12 && lz >= 9 && lz < 26) || (CAST.has(p.kind) && (Math.hypot(dx, dz) < 70 || (lz > -4 && lz < 50 && Math.abs(lx) < 22)))) next.add(p);   // the page's footprint, the line of sight, and any of the story's people near it or in front of it
   }
   for (const p of foldedForTab) if (!next.has(p)) unfoldForTab(p);
   for (const p of next) foldForTab(p);
@@ -714,7 +714,7 @@ function hideTableau(now = false) {
 }
 function stepTableaux(dt) {
   if (tab) tab.update(dt);
-  for (const p of foldedForTab) if (p.tabFold && p.h.p < 0.03) p.h.group.visible = false;   // a crossed card folds only one plane flat: once down, put it away
+  for (const p of pops) if (p.done) p.h.group.visible = p.h.open > 0 || p.h.p > 0.03;   // a piece folded down (by a page or by the story: fallen Ravana) is put away once flat; crossed cards fold only one plane
   for (const o of oldTabs) o.update(dt);
   oldTabs = oldTabs.filter((o) => { if (o.folded) { world.remove(o.group); return false; } return true; });
 }
@@ -727,10 +727,7 @@ function onBeat(st, i) {
   setRasa(st.rasas && st.rasas[i]);
   for (const p of pops) if (p.hold === `${st.id}:${i}`) { p.hold = null; reveal(p, 0.15); }
   if (st.id === 'panchavati' && i === 1) abduction();
-  if (st.id === 'rameswaram' && i === 1) {   // Lanka burns: paper flames over its towers for a while
-    const L = lankaAt(); for (let k = 0; k < 14; k++) { const f = new THREE.Sprite(flameMat.clone()); f.position.set(L.x + (Math.random() - 0.5) * 16, 3 + Math.random() * 5, L.z + (Math.random() - 0.5) * 8); f.scale.setScalar(4 + Math.random() * 4); f.material.color.setRGB(2.4, 1.1, 0.4); fx.add(f); fires.push({ s: f, t: 0, life: 7 + Math.random() * 3 }); }
-    song.flap({ size: 1 });
-  }
+  if (st.id === 'rameswaram' && i === 1) song.flap({ size: 1 });   // Lanka burning is told on the page
   if (st.id === 'ashokavatika' && i === 0) { if (sitaGrove) sitaGrove.h.set(0); const s = walkers.find((w) => w.id === 'sita'); if (s && s.taken) { s.taken = false; setTimeout(() => s.h.set(1), 900); } }
   if (st.id === 'lanka' && i === 2) { if (ravana) { ravana.h.set(0); song.flap({ size: 1 }); } const s = walkers.find((w) => w.id === 'sita'); if (s.taken) { s.taken = false; setTimeout(() => s.h.set(1), 1200); } }
   showTableau(st, i);   // last: the page shows the scene, and everyone else steps out of it
