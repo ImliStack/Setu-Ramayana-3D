@@ -227,7 +227,10 @@ The houses and trees standing where the page rises fold down out of its way and 
 
 ## ✦ The storyteller
 
-Every scene is told aloud **in Hindi by one woman storyteller**. Turn her on or off on the welcome card (*Told in: हिन्दी · Silent*) or with the speech-bubble button in the tray (key **V**). Captions and the Kavad's pages are **English or हिन्दी**, your choice (*Captions*), so anyone can follow while listening.
+Every scene is told aloud **in Hindi by a woman storyteller**, and while she speaks the caption and the Kavad's painted pages are in Hindi too (choose *Silent* to read it in English instead). Turn her on or off on the welcome card (*Told in: हिन्दी · Silent*) or with the speech-bubble button in the tray (key **V**).
+
+- **The most natural voice your device has.** Where the browser has a good Hindi woman's voice of its own (Chrome's *Google हिन्दी*, Edge's *Microsoft Swara*, Apple's *Lekha*), she speaks with it, free and with nothing to download, and each scene waits until she has finished.
+- **Recordings everywhere else**, and always in films (the browser's speech cannot be recorded).
 
 - **Scenes wait for the storyteller.** A scene holds until its line has been told, so nothing is cut off; Back and Next move on at once.
 - **The music steps back** while the storyteller speaks (the harp and the tanpura duck under the voice), and comes back between lines.

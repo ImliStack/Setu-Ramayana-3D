@@ -464,10 +464,10 @@ const song = new Song();
 // ---- the storyteller: every scene told aloud, in English or Hindi (OmniVoice recordings; the browser's voice if missing)
 const narr = new Narrator(song); narr.load();
 // the voice is always a woman telling it in Hindi (or silence); the captions and Kavad pages are English or Hindi
-let textLang = 'en';
-try { const v = localStorage.getItem('setu-voice'), t = localStorage.getItem('setu-text'); narr.lang = v === 'off' ? 'off' : 'hi'; textLang = t === 'hi' || (!t && v === 'hi') ? 'hi' : 'en'; } catch {}
-for (const s of STATIONS) s.textOf = (i) => (textLang === 'hi' && s.hi ? s.hi[i] : s.events[i]);
-const textOf = (c) => (textLang === 'hi' && c.hi ? c.hi : c.line);
+try { narr.lang = localStorage.getItem('setu-voice') === 'off' ? 'off' : 'hi'; } catch {}
+const hindiText = () => narr.lang === 'hi';   // the captions and Kavad pages are in Hindi while she speaks, in English when silent
+for (const s of STATIONS) s.textOf = (i) => (hindiText() && s.hi ? s.hi[i] : s.events[i]);
+const textOf = (c) => (hindiText() && c.hi ? c.hi : c.line);
 const spoken = (st, i) => (st.hi ? st.hi[i] : st.events[i]);   // what the storyteller says: always the Hindi line
 /** how long a scene holds: long enough to read it, and never shorter than the storyteller takes to tell it */
 function beatTime(st, i) { return Math.max(readTime({ line: st.events[i] }), narr.duration(`${st.id}-${i}`, spoken(st, i)) + 0.8); }
@@ -850,8 +850,9 @@ function step() {
   if (ph === 'journey' && run) {
     if (state.beats) {   // a place tells its scenes one after another
       const B = state.beats; B.left -= dt;
-      if (B.left <= 0) {
-        B.i++;
+      if (B.left <= 0 && narr.speaking && (B.over = (B.over || 0) + dt) < 8) { /* she is still telling it */ }
+      else if (B.left <= 0) {
+        B.i++; B.over = 0;
         if (B.i < B.st.events.length) { B.left = B.total = beatTime(B.st, B.i); showCaption({ ...B.st, line: B.st.textOf(B.i) }, [B.i, B.st.events.length]); tell(`${B.st.id}-${B.i}`, spoken(B.st, B.i)); song.pluck(noteFor(B.st.note + B.i), { vel: 0.08 }); onBeat(B.st, B.i); }
         else { state.beats = null; state.pause = 0.6; hideCaption(); hideTableau(); }
       }
@@ -868,7 +869,7 @@ function step() {
   }
   if (ph === 'kavad' && run && state.kav) {
     const K = state.kav;
-    if (!K.done) { K.left -= dt; if (K.left <= 0) kavadNext(); }
+    if (!K.done) { K.left -= dt; if (K.left <= 0 && !(narr.speaking && (K.over = (K.over || 0) + dt) < 8)) { K.over = 0; kavadNext(); } }
     const want = K.i >= stationsOnPath.length ? 1 : 0.92 * state.S / PATH.len; moodK += (want - moodK) * Math.min(1, dt * 0.7);
   }
   if (ph === 'return' && run) {
@@ -1076,24 +1077,20 @@ async function setStyle(name, { save = true } = {}) {
 $$('.craft[data-style]').forEach((b) => (b.onclick = () => setStyle(b.dataset.style)));
 function setVoice(l) {   // the storyteller on (Hindi) or off
   if (!VOICES[l]) return; narr.stop(); narr.lang = l; try { localStorage.setItem('setu-voice', l); } catch {}
-  syncButtons();
+  syncButtons(); refreshText();
   const B = state.beats;
   if (l !== 'off' && state.phase === 'journey' && B && B.i < B.st.events.length) { B.left = Math.max(B.left, beatTime(B.st, B.i)); tell(`${B.st.id}-${B.i}`, spoken(B.st, B.i)); }
   if (l !== 'off' && state.phase === 'kavad' && state.kav && state.kav.i >= 0 && state.kav.i < stationsOnPath.length) kavadShow();
   if (l !== 'off' && !['journey', 'kavad'].includes(state.phase)) toast('कथा हिन्दी में सुनाई जाएगी · told in Hindi', 2400);
 }
-function setText(l) {   // the captions and the Kavad's painted pages, in English or Hindi
-  if (l !== 'en' && l !== 'hi') return; textLang = l; try { localStorage.setItem('setu-text', l); } catch {}
-  syncButtons();
+function refreshText() {   // the caption and the Kavad's painted page follow the voice's language
   const B = state.beats, K = state.kav;
   if (state.phase === 'journey' && B && B.i < B.st.events.length) $('caption').querySelector('p').textContent = B.st.textOf(B.i);
   if (state.phase === 'kavad' && K && K.i >= 0 && K.i < stationsOnPath.length) { kavad.page(K.i, K.beat); $('caption').querySelector('p').textContent = stationsOnPath[K.i].textOf(K.beat); }
 }
 $$('.craft[data-voice]').forEach((b) => (b.onclick = () => { song.unlock(); setVoice(b.dataset.voice); }));
-$$('.craft[data-text]').forEach((b) => (b.onclick = () => setText(b.dataset.text)));
 $('btn-voice').onclick = () => { song.unlock(); setVoice(narr.lang === 'off' ? 'hi' : 'off'); };
 $$('.craft[data-voice]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.voice === narr.lang)));
-$$('.craft[data-text]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.text === textLang)));
 $('btn-style').onclick = () => { const k = Object.keys(STYLES); setStyle(k[(k.indexOf(state.style) + 1) % k.length]); };
 
 // ---- make a film: play the story and record it, captions drawn in -------------------------------------------------
@@ -1133,7 +1130,7 @@ function startFilm() {
   film ||= new Film({ source: renderer.domElement, audio: song });
   filmSize = FILM_SIZES[filmOpts.format]; renderer.setPixelRatio(1); vw = 0; fitView();
   document.body.classList.add('filming');
-  filmVoice = narr.lang; if (filmOpts.pace === 'short') narr.lang = 'off';   // a short film is music only; the full one is told aloud
+  filmVoice = narr.lang; narr.filming = true; if (filmOpts.pace === 'short') narr.lang = 'off';   // a short film is music only; the full one is told aloud
   if (filmOpts.story === 'kavad') openKavad(); else watchEpic();
   state.speed = filmOpts.pace === 'short' ? 3 : 1.5; state.paused = false; syncButtons();
   filmInfo = { ...filmOpts, ending: 0, t0: state.t };
@@ -1148,7 +1145,7 @@ async function finishFilm(save) {
   if (!film || !film.active) return;
   const r = await film.stop(save);
   filmSize = null; renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); vw = 0; fitView();
-  document.body.classList.remove('filming'); state.speed = 1; if (filmVoice) { narr.lang = filmVoice; filmVoice = null; } syncButtons();
+  document.body.classList.remove('filming'); state.speed = 1; narr.filming = false; if (filmVoice) { narr.lang = filmVoice; filmVoice = null; } syncButtons();
   if (!r) return;
   window.__setu.lastFilm = { bytes: r.blob.size, type: r.blob.type, seconds: Math.round(r.seconds) };
   if (!window.__setuNoDownload) { const a = document.createElement('a'); a.href = r.url; a.download = r.filename; document.body.appendChild(a); a.click(); a.remove(); }
@@ -1172,7 +1169,6 @@ function syncButtons() {
   label($('btn-next'), `<span class="lbl">Next</span>${ICON.next}`);
   label($('btn-voice'), narr.lang === 'off' ? ICON.voiceOff : `<span class="vb">${ICON.voice}<b lang="hi">हि</b></span>`); $('btn-voice').setAttribute('aria-label', narr.lang === 'off' ? 'Storyteller off' : 'Storyteller on, in Hindi'); $('btn-voice').title = `Storyteller: ${narr.lang === 'off' ? 'off' : 'हिन्दी'} (V)`; $('btn-voice').classList.toggle('off', narr.lang === 'off');
   $$('.craft[data-voice]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.voice === narr.lang)));
-  $$('.craft[data-text]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.text === textLang)));
   label($('btn-names'), ICON.names); $('btn-names').title = `Names on hover: ${state.labels ? 'on' : 'off'} (N)`; $('btn-names').setAttribute('aria-pressed', String(state.labels));
 }
 let ready = false, queued = null;
@@ -1213,13 +1209,13 @@ const currentStation = () => { let k = -1; stationsOnPath.forEach((s, i) => { if
 function nextScene() {
   if (state.phase === 'kavad') return kavadNext();
   const B = state.beats;
-  if (B && B.i < B.st.events.length - 1) { B.left = 0; return; }
+  if (B && B.i < B.st.events.length - 1) { narr.stop(); B.left = 0; B.over = 9; return; }   // Next cuts her off and moves on at once
   gotoStation(currentStation() + 1);
 }
 function prevScene() {
   if (state.phase === 'kavad') return kavadPrev();
   const B = state.beats;
-  if (B && B.i > 0) { B.i -= 2; B.left = 0; return; }
+  if (B && B.i > 0) { narr.stop(); B.i -= 2; B.left = 0; B.over = 9; return; }
   const k = currentStation(); gotoStation(B ? k - 1 : k);
 }
 $('btn-next').onclick = () => nextScene();

@@ -1,7 +1,10 @@
-// Setu / narrator.js: a storyteller who tells each scene, in English or Hindi. The voice is pre-rendered with OmniVoice
-// (k2-fsa, Apache-2.0; see tools/narrate.py) into small MP3s, so nothing heavy loads in the browser. It plays through
-// the song's mixer, so the music ducks under it, Mute silences it and Make a film records it. If a line has no
-// recording (or the browser refuses to play it), the browser's own speech voice reads it instead.
+// Setu / narrator.js: a woman tells each scene in Hindi.
+//
+// Where the device has a good Hindi voice of its own (Chrome's "Google हिन्दी", Edge's "Microsoft Swara", Apple's
+// "Lekha"), she speaks with it: the browser's speech is free, needs no download and on those devices sounds the most
+// natural. Otherwise, and always while a film is recording (the browser's speech cannot be captured), she plays the
+// lines pre-rendered with OmniVoice (k2-fsa, Apache-2.0; see tools/narrate.py) through the song's mixer, so the music
+// ducks under her, Mute silences her and Make a film records her.
 //
 // One voice at a time: every line gets a ticket, and anything that arrives late (a recording that failed to load, a
 // speech utterance that ends after the next line began) is ignored unless it still holds the current ticket.
@@ -9,23 +12,35 @@ const V = new URL(import.meta.url).search;   // the stamped ?v= of this build, s
 const BASE = new URL('../audio/narration/', import.meta.url);
 const SPEECH = typeof window !== 'undefined' ? window.speechSynthesis : null;
 
-export const VOICES = { hi: { name: 'हिन्दी', short: 'हि', bcp: 'hi-IN' }, off: { name: 'Off', short: '·' } };   // one storyteller: a woman, in Hindi
+export const VOICES = { hi: { name: 'हिन्दी', short: 'हि', bcp: 'hi-IN' }, off: { name: 'Off', short: '·' } };
 
 // the browser keeps speaking across reloads; a fresh page starts silent, and a closing one stops talking
 if (SPEECH) { SPEECH.cancel(); addEventListener('pagehide', () => SPEECH.cancel()); }
 
+const MALE = /hemant|madhur|rishi|prabhat|aarav|kunal|male(?!.*female)/i;
+/** the device's best Hindi woman's voice, or null: neural voices first, then the known women's voices */
+function deviceVoice() {
+  if (!SPEECH) return null;
+  const hi = SPEECH.getVoices().filter((v) => /^hi([-_]|$)/i.test(v.lang) && !MALE.test(v.name));
+  return hi.find((v) => /google/i.test(v.name)) || hi.find((v) => /swara|natural|online|neural/i.test(v.name))
+    || hi.find((v) => /lekha|kalpana|neerja|aditi|ananya|female/i.test(v.name)) || null;
+}
+
 export class Narrator {
   constructor(song) {
     this.song = song; this.lang = 'hi'; this.manifest = {}; this.wired = false; this.speaking = false; this.paused = false; this.ticket = 0;
+    this.filming = false;   // set while a film records: the recordings, which the film can hear
+    this.voice = deviceVoice(); if (SPEECH) SPEECH.addEventListener?.('voiceschanged', () => { this.voice = deviceVoice(); });
     this.audio = new Audio(); this.audio.preload = 'auto'; this.audio.crossOrigin = 'anonymous';
     this.audio.onended = () => this.duck(false);
   }
   async load() { try { this.manifest = await (await fetch(new URL('manifest.json' + V, BASE))).json(); } catch { this.manifest = {}; } }
-  has(key) { return !!(this.manifest[this.lang] && this.manifest[this.lang][key]); }
-  /** seconds the line takes (recorded length, or an estimate for the browser voice); 0 when narration is off */
+  has(key) { return !!(this.manifest.hi && this.manifest.hi[key]); }
+  get live() { return !this.filming && !!this.voice; }   // speaking with the device's own voice
+  /** about how long the line takes (the scene also waits until she has finished); 0 when she is silent */
   duration(key, text = '') {
     if (this.lang === 'off') return 0;
-    return this.has(key) ? this.manifest[this.lang][key] : text.length / 12;
+    return !this.live && this.has(key) ? this.manifest.hi[key] : text.length / 11;
   }
   wire() {
     if (this.wired || !this.song.ctx) return;
@@ -34,30 +49,29 @@ export class Narrator {
     this.wired = true;
   }
   duck(on) { this.speaking = on; this.song.duck && this.song.duck(on); }
-  /** tell one line (stopping whatever was being told); returns its duration in seconds */
+  /** tell one line (stopping whatever was being told); returns about how long it takes */
   say(key, text) {
     this.stop(); if (this.lang === 'off' || this.song.muted) return 0;
-    const t = this.ticket, lang = this.lang;
-    this.song.unlock(); this.wire();
+    this.song.unlock();
+    if (this.live) return this.speak(text);
+    const t = this.ticket; this.wire();
     if (this.has(key)) {
-      this.audio.src = new URL(`${lang}/${key}.mp3${V}`, BASE).href; this.audio.currentTime = 0;
+      this.audio.src = new URL(`hi/${key}.mp3${V}`, BASE).href; this.audio.currentTime = 0;
       this.duck(true);
-      this.audio.play().catch(() => { if (t === this.ticket && lang === this.lang) this.speak(text); });   // late failures stay silent
-      return this.manifest[lang][key];
+      this.audio.play().catch(() => { if (t === this.ticket && this.lang !== 'off') this.speak(text); });   // late failures stay silent
+      return this.manifest.hi[key];
     }
     return this.speak(text);
   }
-  speak(text) {   // the browser's own voice, as a fallback
+  speak(text) {
     if (!SPEECH || !text) return 0;
     SPEECH.cancel();
-    const t = this.ticket, u = new SpeechSynthesisUtterance(text), bcp = VOICES[this.lang].bcp;
-    u.lang = bcp; u.rate = 0.95; u.pitch = 0.9;
-    const hi = SPEECH.getVoices().filter((x) => x.lang.replace('_', '-').startsWith('hi'));
-    const v = hi.find((x) => /lekha|kalpana|swara|aditi|heera|female|woman|neerja|ananya/i.test(x.name)) || hi[0];   // a woman's voice where the device has one
-    if (v) u.voice = v;
-    u.onend = () => { if (t === this.ticket) this.duck(false); };
+    const t = this.ticket, u = new SpeechSynthesisUtterance(text);
+    u.lang = 'hi-IN'; u.rate = 0.9; u.pitch = 1;
+    const v = this.voice || deviceVoice(); if (v) { u.voice = v; u.lang = v.lang; }
+    u.onend = u.onerror = () => { if (t === this.ticket) this.duck(false); };
     this.duck(true); SPEECH.speak(u);
-    return text.length / 12;
+    return text.length / 11;
   }
   stop() {
     this.ticket++;
